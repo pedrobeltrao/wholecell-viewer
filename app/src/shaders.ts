@@ -387,7 +387,7 @@ fn plddtColor(p: f32) -> vec3f {
   if (p > 50.0) { return vec3f(1.0, 0.859, 0.075); }
   return vec3f(1.0, 0.490, 0.271);
 }
-// kind: 0 protein bead, 1 nucleic-acid bead, 2 coarse (sphere tree / single sphere)
+// kind: 0 protein bead, 1 nucleic-acid bead, 2 coarse (sphere tree / single sphere), 3 coarse nucleic-acid sphere
 fn instColor(I: Inst, T: TypeInfo, kind: u32, plddt: f32, id: u32) -> vec3f {
   let mode = u.modes.x;
   let hj = f32(hash32(I.t * 2654435761u + 17u) & 1023u) / 1023.0;
@@ -395,15 +395,15 @@ fn instColor(I: Inst, T: TypeInfo, kind: u32, plddt: f32, id: u32) -> vec3f {
   if (mode == 0u) {          // Goodsell compartment palette with per-type lightness jitter
     if (T.color0 != 0u) {
       c = unpackColor(T.color0);
-      if (kind == 1u && T.color1 != 0u) { c = unpackColor(T.color1); }
+      if ((kind == 1u || kind == 3u) && T.color1 != 0u) { c = unpackColor(T.color1); }
     } else { c = palette[PAL_REGION + I.region].xyz; }
     c = c * (0.93 + 0.14 * hj);
   } else if (mode == 1u) {   // structure source
     if ((T.flags & 1u) != 0u) { c = vec3f(0.30, 0.55, 0.85); } else { c = vec3f(0.96, 0.66, 0.30); }
-    if (kind == 1u) { c = c * 0.8; }
+    if (kind == 1u || kind == 3u) { c = c * 0.8; }
   } else if (mode == 2u) {   // pLDDT
     var p = plddt;
-    if (kind == 2u) { p = T.plddt; }
+    if (kind >= 2u) { p = T.plddt; }
     if (p > 100.5 || p < 0.0) { c = vec3f(0.72, 0.72, 0.72); } else { c = plddtColor(p); }
   } else if (mode == 3u) {   // abundance (log10 copies, 1 .. 1e6)
     c = viridis(log(max(f32(T.flags >> 8u), 1.0)) / log(10.0) / 6.0);
@@ -411,7 +411,7 @@ fn instColor(I: Inst, T: TypeInfo, kind: u32, plddt: f32, id: u32) -> vec3f {
     c = hsv2rgb(hj, 0.55, 0.92);
   } else if (mode == 6u) {   // STRING interaction module
     if (T.modColor != 0u) { c = unpackColor(T.modColor); } else { c = vec3f(0.82, 0.82, 0.80); }
-    if (kind == 1u) { c = c * 0.8; }
+    if (kind == 1u || kind == 3u) { c = c * 0.8; }
   } else {                    // compartment only
     c = palette[PAL_REGION + I.region].xyz;
   }
@@ -488,8 +488,10 @@ fn vsL1(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VOu
   let I = animInst(I0, T.br);
   let s = stSpheres[(item.y & OFF_MASK) + j];
   let id = ID_INST | item.x;
+  // negative radius: a sphere of nucleic-acid beads (data.ts markNucleicSpheres), drawn in the nucleic colour (kind 3)
+  let sk = select(2u, 3u, s.w < 0.0);
   // sphere-tree spheres are padded for collision; shrink slightly for display
-  return emitQuad(I.p + qrot(I.q, s.xyz), s.w * 0.9, corner, instColor(I, T, 2u, -1.0, id), id);
+  return emitQuad(I.p + qrot(I.q, s.xyz), abs(s.w) * 0.9, corner, instColor(I, T, sk, -1.0, id), id);
 }
 @fragment
 fn fsMain(in: VOut) -> FOut { return shadeFrag(in); }
