@@ -408,6 +408,7 @@
    "mito": 2,
    "er": 2,
    "golgi": 2,
+   "golgi_env": 2,
    "endo": 2
   },
   "golgi_cis_subsample": 1,
@@ -476,7 +477,7 @@
    ],
    "width": 120,
    "slab": 40,
-   "caption": "Chromatin close-up in a 40 nm slab (depth-cued): histone octamers (orange) wrapped by 1.7 turns of DNA (cream) and joined by linker DNA, with linker histone H1 (dark orange), the nuclear lamina (dark purple filaments) and a nuclear pore (grey-blue) at the nuclear envelope; other nuclear proteins in their compartment colours."
+   "caption": "Chromatin close-up in a 40 nm slab (depth-cued): histone octamers (orange) wrapped by DNA (cream) and joined by linker DNA, most of them with linker histone H1 (dark orange), the nuclear lamina (dark purple filaments) and a nuclear pore (grey-blue) at the nuclear envelope; other nuclear proteins in their compartment colours."
   },
   {
    "kind": "like",
@@ -489,7 +490,7 @@
    ],
    "width": 90,
    "slab": 25,
-   "caption": "Chromatin close-up in a 25 nm slab (depth-cued): histone octamers (orange) wrapped by 1.7 turns of DNA (cream) and joined by linker DNA, with linker histone H1 (dark orange) in the nuclear interior; other nuclear proteins in their compartment colours."
+   "caption": "Chromatin close-up in a 25 nm slab (depth-cued): histone octamers (orange) wrapped by DNA (cream) and joined by linker DNA, most of them with linker histone H1 (dark orange), in the nuclear interior; other nuclear proteins in their compartment colours."
   },
   {
    "kind": "copy",
@@ -527,7 +528,7 @@
  ],
  "bookmarks_v7": "{data_root}/data/derived/web_full_v7/bookmarks.json",
  "model_doc": "cell_docs/jurkat_MODEL.md",
- "model_note": "This viewer shows the paper build {build_id} (release tag paper-jurkat-v10).",
+ "model_note": "This viewer shows the paper build {build_id} (release tag paper-jurkat-v11chr).",
  "attribution": {
   "title": "Jurkat T cell structural model",
   "authors": "P. Beltrao lab (ETH Zurich) and G. Magnusson",

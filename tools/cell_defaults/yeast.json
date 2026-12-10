@@ -859,7 +859,7 @@
   {
    "kind": "membrane",
    "name": "Cortical ER",
-   "caption": "Cortical ER sheet 27 nm beneath the plasma membrane, with Sec61 translocons and ER-bound ribosomes.",
+   "caption": "Cortical ER sheet 27 nm beneath the plasma membrane, with Sec61 and Ssh1 translocons and ribosomes along its cytoplasmic face.",
    "width": 320,
    "slab": 40,
    "membrane": "ER",
@@ -911,7 +911,7 @@
   {
    "kind": "region",
    "name": "Actin patch",
-   "caption": "Endocytic site: a plasma-membrane invagination (a tube about 40 nm wide that grows to ~100 nm before the vesicle pinches off; coat proteins Sla2, Sla1, End3 in gold at its tip, amphiphysin Rvs161/167 in violet on its tubular part) inside an actin patch: short actin filaments (orange) branching at 73 deg from Arp2/3 complexes (red; 8UXW junction) and capped by capping protein (purple; 8F8Q), barbed ends toward the membrane.",
+   "caption": "Endocytic site: a plasma-membrane invagination (a tube about 24 nm wide that grows to ~100 nm before the vesicle pinches off; coat proteins Sla2, Sla1, End3 in gold at its tip, amphiphysin Rvs161/167 in violet on its tubular part) inside an actin patch: short actin filaments (orange) branching at 73 deg from Arp2/3 complexes (red; 8UXW junction) and capped by capping protein (purple; 8F8Q), barbed ends toward the membrane.",
    "width": 360,
    "slab": 50,
    "region": "endocytic_actin_patches",
@@ -931,7 +931,7 @@
   {
    "kind": "region",
    "name": "Cvt complex",
-   "caption": "Cvt complex: precursor aminopeptidase I dodecamers (Ape1, amber) packed with alpha-mannosidase Ams1 (brown) and coated by the receptor Atg19 (red), waiting next to the vacuole to be wrapped into a Cvt vesicle (the cytoplasm-to-vacuole targeting pathway of growing cells).",
+   "caption": "Cvt complex: precursor aminopeptidase I dodecamers (Ape1, amber) coated by the receptor Atg19 (red; the alpha-mannosidase Ams1 is not in this build's complex), waiting next to the vacuole to be wrapped into a Cvt vesicle (the cytoplasm-to-vacuole targeting pathway of growing cells).",
    "width": 320,
    "slab": 60,
    "region": "cvt_complex",
@@ -966,7 +966,7 @@
   {
    "kind": "label",
    "name": "Chromatin",
-   "caption": "Nucleoplasm: nucleosome chains (62,844 nucleosomes, linker DNA) with RNA polymerase II and nuclear proteins.",
+   "caption": "Nucleoplasm: nucleosome chains (63,526 nucleosomes joined by linker DNA) with RNA polymerase II and nuclear proteins.",
    "width": 200,
    "slab": 40,
    "label": "nucleoplasm",
@@ -1010,7 +1010,7 @@
   {
    "kind": "region",
    "name": "rRNA genes",
-   "caption": "Active rRNA genes in the nucleolus, other molecules hidden: RNA polymerase I (purple) every 45 nm along the nucleosome-free DNA (orange), nascent pre-rRNA (magenta) growing longer along each gene, and 90S pre-ribosomes (coral) on the 5' ends of uncleaved transcripts: the 'Christmas trees' of Miller spreads. Inactive repeats are nucleosomal.",
+   "caption": "Active rRNA genes in the nucleolus, other molecules hidden: RNA polymerase I (purple) every 45 nm along the nucleosome-free DNA (cream), nascent pre-rRNA (magenta) growing longer along each gene, and 90S pre-ribosomes (coral) on the 5' ends of uncleaved transcripts: the 'Christmas trees' of Miller spreads. Inactive repeats are nucleosomal.",
    "width": 360,
    "slab": 80,
    "show": [
@@ -1025,7 +1025,7 @@
   {
    "kind": "label",
    "name": "Mitochondrion",
-   "caption": "Mitochondrial tubule: outer and inner membranes, lamellar cristae lined at their rims by rows of ATP synthase dimers (8F39 monomers in the 4B2Q dimer arrangement), mitoribosomes tethered to the inner membrane with their exit tunnels facing it, and the protein-dense matrix (~180 mg/mL).",
+   "caption": "Mitochondrial tubule: outer and inner membranes, lamellar cristae lined at their rims by rows of ATP synthase dimers (8F39 monomers in the 4B2Q dimer arrangement), and the protein-dense matrix (~210 mg/mL) with free mitoribosomal subunits.",
    "width": 420,
    "slab": 40,
    "label": "mito_matrix",
@@ -1066,7 +1066,7 @@
   }
  ],
  "model_doc": "cell_docs/yeast_MODEL.md",
- "model_note": "Model description by G. Magnusson, written for build X of his yeast model and adapted to the build shown here, {build_id} (release tag paper-yeast-v9): numbers were re-measured on this build where its files allow; the others carry the label of the earlier build they come from.",
+ "model_note": "Model description by G. Magnusson, written for build X of his yeast model and adapted to the build shown here, {build_id} (release tag paper-yeast-v10chr): numbers were re-measured on this build where its files allow; the others carry the label of the earlier build they come from.",
  "attribution": {
   "title": "Saccharomyces cerevisiae whole-cell structural model",
   "authors": "G. Magnusson and the P. Beltrao lab (ETH Zurich)",
@@ -1095,5 +1095,6 @@
    "prim_class": "bud_scar"
   }
  },
- "types_meta": "{yeast_root}/data/library/types.json"
+ "types_meta": "{yeast_root}/data/library/types.json",
+ "uniprot_names": "{yeast_root}/yeast_cell_dev_bundle/pipeline/data/uniprot_yeast.tsv"
 }
