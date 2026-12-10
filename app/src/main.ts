@@ -416,7 +416,7 @@ function renderInspect() {
       <div>Mass</div><div>${(t.mass / 1000).toFixed(1)} kDa</div>
       <div>Residues drawn</div><div>${(nb - nnt).toLocaleString('en-US')} aa${nnt ? ` + ${nnt.toLocaleString('en-US')} nt` : ''}</div>
       <div>Radius</div><div>${t.br.toFixed(1)} nm (Rg ${t.rg.toFixed(1)} nm)</div>
-      ${!isPDB && t.plddt_mean != null ? `<div>Mean pLDDT</div><div>${t.plddt_mean.toFixed(1)} (${Math.round((t.plddt_frac_kept ?? 1) * 100)}% of residues kept, pLDDT ≥ 50)</div>` : ''}
+      ${!isPDB && t.plddt_mean != null ? `<div>Mean pLDDT</div><div>${t.plddt_mean.toFixed(1)} (${t.blob_res ? `of the explicit residues; ${Math.round((t.plddt_frac_kept ?? 1) * 100)}% of residues explicit, the rest drawn as disorder blobs` : `${Math.round((t.plddt_frac_kept ?? 1) * 100)}% of residues kept, pLDDT ≥ 50`})</div>` : ''}
       <div>Position</div><div>${d.info.p.map((x: number) => x.toFixed(1)).join(', ')} nm</div>
       </div>
       <div class="grid2"><button class="small" id="loadAtoms"${hasAtomicModel(t) ? '' : ' disabled title="No single PDB or AlphaFold DB entry for this building block"'}>Load atomic model</button><button class="small" id="hlType">Highlight all</button>
@@ -537,7 +537,7 @@ function renderLegend() {
     el.innerHTML = items.join('');
   }
   else if (m === 1) el.innerHTML = sw('#4C8CD9', 'experimental (PDB)') + sw('#F5A84C', 'AlphaFold model');
-  else if (m === 2) el.innerHTML = sw('#0053D6', 'pLDDT > 90') + sw('#65CBF3', '70–90') + sw('#FFDB13', '50–70') + sw('#B8B8B8', 'experimental (PDB)');
+  else if (m === 2) el.innerHTML = sw('#0053D6', 'pLDDT > 90') + sw('#65CBF3', '70–90') + sw('#FFDB13', '50–70') + (lib.types.some(t => t.blob_res) ? sw('#FF7D45', '< 50 (disorder blobs)') : '') + sw('#B8B8B8', 'experimental (PDB)');
   else if (m === 3) el.innerHTML = `<div style="grid-column: 1 / 3"><div style="height:8px;border-radius:3px;background:linear-gradient(90deg,#440154,#3b528b,#21918c,#5ec962,#fde725)"></div><div style="display:flex;justify-content:space-between"><span>1</span><span>10³</span><span>10⁶ copies</span></div></div>`;
   else if (m === 6) {
     el.innerHTML = lib.modules.length

@@ -231,18 +231,55 @@ def morton_order(b):
     return np.argsort(code, kind="stable")
 
 
+BEAD_R_VIEW = 0.6     # the app's protein bead radius (renderer lod.w)
+BLOB_PLDDT = 40.0     # disorder-blob residues of AlphaFold entries: below the library's pLDDT 50 cut (display bucket < 50)
+
+
+def _blob_fill(c, r, n):
+    """n residue beads filling a disorder blob (unified library: centre c, radius r = its volume) to r - bead radius,
+    as wholecell.validate.crowding fills blobs for occupancy; deterministic low-discrepancy ball (display only)"""
+    n = int(round(float(n)))
+    if n <= 0:
+        return np.zeros((0, 3))
+    rf = max(float(r) - BEAD_R_VIEW, 0.0)
+    i = np.arange(n) + 0.5
+    rad = rf * np.cbrt(np.mod(i * 0.7548776662466927, 1.0))
+    z = 1.0 - 2.0 * i / n; phi = i * np.pi * (3.0 - np.sqrt(5.0)); s = np.sqrt(np.clip(1.0 - z * z, 0.0, None))
+    return np.asarray(c, np.float64) + rad[:, None] * np.c_[s * np.cos(phi), s * np.sin(phi), z]
+
+
 def _load_lib(path):
-    z = np.load(path)
-    b = z["beads"].astype(np.float64)
-    k = z["kind"].astype(np.uint8) if "kind" in z.files else np.zeros(len(b), np.uint8)
+    packed = isinstance(path, str) and path.startswith("packed:")
+    if packed:   # unified (next-build) library: one packed npz, read with the build's own reader
+        from wholecell.library import access
+        z = access.load(path)
+    else:
+        z = np.load(path)
+    b = np.asarray(z["beads"], np.float64)
+    k = np.asarray(z["kind"]).astype(np.uint8) if "kind" in z.files else np.zeros(len(b), np.uint8)
     st = np.c_[z["st_c"], z["st_r"]].astype(np.float32)
     meta = {}
     for key in ("src", "pdb", "predictor", "membrane", "plddt_frac_kept", "plddt_mean"):
         if key in z.files:
-            v = z[key]
+            v = np.asarray(z[key])
             meta[key] = v.item() if v.shape == () else None
     if "plddt" in z.files and len(z["plddt"]) == len(b):
         meta["_plddt"] = np.asarray(z["plddt"], np.float64)
+    if packed:
+        src = str(meta.get("src") or ""); meta["struct_src"] = src
+        pl = meta.get("_plddt", np.full(len(b), -1.0)); af = src.startswith("afdb")
+        ok = (pl >= 0) & (k == 0)
+        if af and ok.any():
+            meta["plddt_mean"] = float(pl[ok].mean())
+        if "blob_c" in z.files and len(z["blob_c"]):
+            fill = [_blob_fill(c, r, n) for c, r, n in zip(np.asarray(z["blob_c"]), np.asarray(z["blob_r"]), np.asarray(z["blob_n"]))]
+            fb = np.concatenate(fill); nres = int(len(fb))
+            meta["blob_res"] = nres
+            n_ex = int((k == 0).sum())
+            meta["plddt_frac_kept"] = n_ex / max(n_ex + nres, 1)
+            b = np.concatenate([b, fb]); k = np.concatenate([k, np.zeros(nres, np.uint8)])
+            pl = np.concatenate([pl, np.full(nres, BLOB_PLDDT if af else -1.0)])
+        meta["_plddt"] = pl
     if len(b):
         o = morton_order(b); b, k = b[o], k[o]
         if "_plddt" in meta:
@@ -271,6 +308,8 @@ def _species_meta(C):
     import pandas as pd
     S = pd.read_csv(os.path.join(C.b, "inventory", "species.tsv"), sep="\t", dtype=str).set_index("species_id")
     lp = os.path.join(C.b, "library", "species.tsv")
+    if not os.path.exists(lp):   # unified library (next builds): the species ledger records the structure built from
+        lp = os.path.join(C.b, "library", "packed", "species_ledger.tsv")
     if os.path.exists(lp):   # the structure the library actually built from (the library may pick another PDB entry)
         L = pd.read_csv(lp, sep="\t", dtype=str).drop_duplicates("ing_id").set_index("ing_id")["struct_src"].dropna()
         k = S.index.intersection(L.index)
@@ -285,6 +324,9 @@ def _species_meta(C):
     if tm and os.path.exists(tm):            # read-only yeast viewer library (names, pLDDT, oligomer by id)
         for t in json.load(open(tm))["types"]:
             old[t["id"]] = t
+        for t in list(old.values()):       # protein names by UniProt accession (ids of new builds differ: X__homo2)
+            if t.get("uniprot") and t.get("name") and t["name"] != t["id"]:
+                names.setdefault(t["uniprot"], t["name"])
     return S, names, old
 
 
@@ -293,7 +335,23 @@ def lib_dir(C):
     folder; yeast: engine/lib = the sealed library plus assembly / pre-placed entries) > library.dir > library/lib"""
     cfg = json.load(open(os.path.join(C.b, "config.resolved.json")))
     p = (cfg.get("validate") or {}).get("lib_dir") or (cfg.get("library") or {}).get("dir")
+    if not p and not os.path.isdir(os.path.join(C.b, "library", "lib")) \
+            and os.path.exists(os.path.join(C.b, "library", "packed", "library.npz")):
+        return None          # unified library (next builds): packed references from lib_refs
     return str(p).replace("{build}", C.b) if p else os.path.join(C.b, "library", "lib")
+
+
+def lib_refs(C):
+    """{type id: npz path or 'packed:<prefix>#<entry>'} for the export's type ids"""
+    d = lib_dir(C)
+    if d is not None:
+        return {i: os.path.join(d, f"{i}.npz") for i in C.ids}
+    from wholecell.library import access
+    m = access.manifest(C.b)
+    miss = [i for i in C.ids if i not in m]
+    if miss:
+        raise SystemExit(f"library: {len(miss)} export types not in the packed library, e.g. {miss[:5]}")
+    return {i: m[i] for i in C.ids}
 
 
 def _cif_plddt(txt):
@@ -353,10 +411,13 @@ def step_library(C):
         regs[k // 65536][str(k % 65536)] = int(c)
     exp_types = json.load(open(os.path.join(C.web, "library", "types.json")))["types"]
     S, names, old = _species_meta(C)
-    libdir = lib_dir(C)
+    libdir = lib_dir(C); refs = lib_refs(C)
     t0 = time.time()
-    with ProcessPoolExecutor(min(C.a.workers, 16)) as ex:
-        libs = list(ex.map(_load_lib, [os.path.join(libdir, f"{i}.npz") for i in C.ids], chunksize=16))
+    if libdir is None:       # packed: one in-process reader (entries are views of the packed arrays)
+        libs = [_load_lib(refs[i]) for i in C.ids]
+    else:
+        with ProcessPoolExecutor(min(C.a.workers, 16)) as ex:
+            libs = list(ex.map(_load_lib, [refs[i] for i in C.ids], chunksize=16))
     log(f"library: loaded {NT} npz in {time.time() - t0:.0f} s")
     nb = np.array([len(l[0]) for l in libs], np.int64)
     todo = {}
@@ -383,14 +444,16 @@ def step_library(C):
         qb = np.round(b / q); assert np.abs(qb).max(initial=0) < 32767, lid
         B_.append(qb.astype(np.int16)); K_.append(k)
         pl = np.full(len(b), 255, np.uint8)
-        if "_plddt" in meta:
-            pl = np.clip(np.round(meta["_plddt"]), 0, 254).astype(np.uint8)
+        if "_plddt" in meta:     # 255 = no pLDDT (PDB residues: -1 in the unified library)
+            v = meta["_plddt"]
+            pl = np.where((v >= 0) & (v <= 100), np.clip(np.round(v), 0, 254), 255).astype(np.uint8)
         P_.append(pl); ST.append(st)
         row = S.loc[lid] if lid in S.index else None
         if isinstance(row, __import__("pandas").DataFrame):
             row = row.iloc[0]
         g = lambda c: (row[c] if row is not None and isinstance(row.get(c), str) else "")  # noqa: E731
-        ss = g("struct_src"); skind, _, sval = ss.partition(":")
+        ss = g("struct_src") or meta.get("struct_src", ""); skind, _, sval = ss.partition(":")
+        sval = sval.split("/")[0]          # unified library: pdb:<id>/<assembly>
         genes = g("genes") or lid
         ups = [u for u in g("uniprots").split(";") if u]
         kind = g("kind")
@@ -424,6 +487,8 @@ def step_library(C):
                  plddt_frac_kept=(round(float(pf), 3) if pf is not None else None), copies=int(copies[i]), regions=regs[i])
         if model:
             t["model"] = model
+        if meta.get("blob_res"):
+            t["blob_res"] = int(meta["blob_res"])
         if et.get("prepass"):
             t["prepass"] = True
         if stride[i] > 1:
@@ -436,7 +501,7 @@ def step_library(C):
     for t in types:
         if t["name"] != t["id"]:
             continue
-        base = re.sub(r"_(oligo|x\d+|afx\d+)$", "", t["id"])
+        base = re.sub(r"(_oligo|_x\d+|_afx\d+|__homo\d+)$", "", t["id"])
         if base != t["id"] and base in byid and byid[base]["name"] != base:
             t["name"] = byid[base]["name"] + (" (homo-oligomer)" if t["oligomer"] != 1 or "oligo" in t["id"] else "")
         elif t["id"] + "_oligo" in byid and byid[t["id"] + "_oligo"]["name"] != t["id"] + "_oligo":

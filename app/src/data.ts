@@ -166,7 +166,7 @@ export function moduleColor(i: number): string {
 export interface TypeRec {
   id: string; gene: string; genes: string; uniprot: string; name: string; src: string; pdb: string;
   oligomer: number; nb: number; nnt: number; bo: number; so: number; sn: number; br: number; rg: number;
-  mass: number; plddt_mean: number | null; plddt_frac_kept: number | null; copies: number; regions: Record<string, number>;
+  mass: number; plddt_mean: number | null; plddt_frac_kept: number | null; blob_res?: number; copies: number; regions: Record<string, number>;
   model?: string; bead_stride?: number;
 }
 
