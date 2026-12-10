@@ -21,7 +21,7 @@ Steps (OUT = the cell's data_base):
   geometry     geometry.json (wholecell.viewer_geometry/1) + geometry_G.bin (cellgeom_eval_v1 G vector with resampled
                fields) + geometry_golden.json (pipeline-evaluated labels / membrane SDFs on the viewer G)
   meshes       organelle_meshes.bin.gz (jenc.organelle_meshes format, membrane = engine membrane code)
-  bookmarks    bookmarks.json
+  bookmarks    bookmarks.json (kinds whole_cell, copy, like, membrane, label, pore, prim, region, clip_plane)
   features     features.json (wholecell.viewer_features/1)
   docs         MODEL.md, attribution.md
   thumb        thumb.png (+ thumb.webp)
@@ -784,6 +784,16 @@ def step_bookmarks(C):
                 got = name_of.get(lab(src["target"]), "?")
                 ok = not spec.get("expect") or got in spec["expect"]
                 notes.append(f"{nm}: copied from v7 (same model frame; label at target {got}{'' if ok else ' -- UNEXPECTED'})")
+            elif k == "like":
+                # an earlier bookmark's view (target, normal, up) with its own width / slab / caption, the target moved
+                # by shift_nm (model frame, nm), e.g. a close-up with a thicker slab
+                src = next((x for x in out if x["name"] == spec["of"]), None)
+                if src is None:
+                    raise ValueError(f"no earlier bookmark {spec['of']}")
+                b.update(target=(np.asarray(src["target"], float) + np.asarray(spec.get("shift_nm", [0, 0, 0]), float)).tolist(),
+                         normal=list(src["normal"]), up=list(src["up"]))
+                if not spec.get("caption"):
+                    b["caption"] = src["caption"]
             elif k == "membrane":
                 m = mcode[spec["membrane"]]
                 d = np.abs(Mg[:, m]); cand = np.flatnonzero((d < 30) & inside)
@@ -894,6 +904,10 @@ def step_features(C):
     absent = [p for p in ("library/modes.json", "library/organisation.json", "dynamics.json", "overview")
               if not os.path.exists(os.path.join(C.out, p))]
     legend = [dict(label=c["name"], colour=c["colour"], kind="class") for c in D.get("classes", [])]
+    # per-type colours with a "legend" label (e.g. linker histone H1) are listed unless a class already shows that colour
+    shown = {c["colour"].upper() for c in D.get("classes", [])}
+    legend += [dict(label=t["legend"], colour=t["colour"], kind="type") for t in D.get("type_colours", [])
+               if t.get("legend") and t["colour"].upper() not in shown]
     sw = C.index.get("sections_written", ["PALETTE", "INST"])
     has_mesh = "MESH" in sw and any(r[C.index["tile_columns"].index("n_tri")] > 0 for r in C.index["tiles"])
     has_poly = any(x.startswith("POLY") for x in sw)

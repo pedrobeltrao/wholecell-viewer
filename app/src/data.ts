@@ -95,12 +95,13 @@ export interface Features {
   schema?: string; features: Record<string, any>; classes: MolClass[]; lipids?: Record<string, any>;
   legend?: { label: string; colour: string; kind?: string }[]; absent?: string[]; polylines?: boolean; lipid_meshes?: boolean;
   type_colours?: { pattern: string; colour: string; colour2?: string | null; cls?: string }[];   // per type-id colours (no own switch)
-  special_colours?: { cell_surface?: string; membrane_band?: string; backdrop?: string };
+  special_colours?: { cell_surface?: string; membrane_band?: string; backdrop?: string; dna?: string };
 }
 
 // Palette (storage buffer shared by the shaders; 512 vec4). Layout is part of the app, colours are cell data:
 //   0..63    fixed app colours (lipid classes 32..39, lipid head 40 / tail 41 / sterol 42, free-sphere kinds 48..55,
-//            traced cell surface 60, open face 61, background 62)
+//            traced cell surface 60, open face 61, background 62); 49 = DNA threads (linker DNA, rDNA, mtDNA): the same
+//            pale cream as nucleosomal DNA beads (cell_defaults NUCLEOSOME colour2), 2026-12-05 chromatin legibility
 //   64..127  organelle-mode membrane colours (64 + engine membrane code)      geometry.json membranes[].colour
 //   128..191 membranes-only view colours (128 + code)                          geometry.json membranes[].colour_only
 //   192..255 compartment fill colours (192 + engine label code)                geometry.json labels[].fill
@@ -109,7 +110,7 @@ export const PAL_SURF = 60, PAL_FACE = 61, PAL_BG = 62, PAL_MEM = 64, PAL_MEMONL
 export const FIXED_PAL: Record<number, string> = {
   32: '#F3C643', 33: '#F0BC3C', 34: '#F6D15E', 35: '#EAB542', 36: '#EFA83A', 37: '#E7A93C', 38: '#F2CA55', 39: '#E8873A',
   40: '#F3C643', 41: '#F8E3A0', 42: '#E7A93C',
-  48: '#B0437A', 49: '#E07636', 50: '#CDA866', 51: '#C3C27A', 52: '#C9558F', 53: '#7CC6C2', 54: '#E2D6A8', 55: '#9B8BC4',
+  48: '#B0437A', 49: '#F1E6C8', 50: '#CDA866', 51: '#C3C27A', 52: '#C9558F', 53: '#7CC6C2', 54: '#E2D6A8', 55: '#9B8BC4',
   60: '#D3DFEE', 61: '#8D939C', 62: '#F6F1E7',
 };
 export const BG_HEX = FIXED_PAL[PAL_BG];
@@ -127,6 +128,7 @@ export function buildPalette(regions: Region[], geo: { membranes: any[]; labels:
   if (sc.cell_surface) put(PAL_SURF, sc.cell_surface);
   if (sc.membrane_band) put(41, sc.membrane_band);
   if (sc.backdrop) put(PAL_BG, sc.backdrop);
+  if (sc.dna) put(49, sc.dna);
   for (const m of geo.membranes) {
     if (m.code < 0 || m.code >= 64) continue;
     put(PAL_MEM + m.code, m.colour ?? '#B5653F');
@@ -183,6 +185,32 @@ export interface Library {
   libTag: number | null;
 }
 
+/** Sphere-tree spheres made mostly of nucleic-acid beads (nucleosomal DNA, rRNA) get a negative radius, so the coarse
+ *  level (L1) draws them in the type's nucleic colour (colour2) like the residue level (L0) does: a nucleosome then
+ *  reads as a protein disc with a DNA band at every zoom, not as one uniform blob. Each bead votes for the sphere of least power
+ *  distance (|x - c|^2 - r^2); a sphere is nucleic if its nucleic votes outnumber its protein votes. */
+export function markNucleicSpheres(types: TypeRec[], raw: ArrayBuffer, q: number, st: Float32Array): number {
+  const i16 = new Int16Array(raw), u8 = new Uint8Array(raw);
+  let nMarked = 0;
+  for (const t of types) {
+    if (!(t.nnt > 0) || !(t.sn > 0) || !(t.nb > 0)) continue;
+    const votes = new Int32Array(t.sn);
+    for (let k = 0; k < t.nb; k++) {
+      const b = t.bo + k, x = i16[4 * b] * q, y = i16[4 * b + 1] * q, z = i16[4 * b + 2] * q;
+      let best = -1, bd = 1e9;
+      for (let s = 0; s < t.sn; s++) {
+        const j = 4 * (t.so + s);
+        const dx = x - st[j], dy = y - st[j + 1], dz = z - st[j + 2];
+        const d = dx * dx + dy * dy + dz * dz - st[j + 3] * st[j + 3];   // power distance (no sqrt; ~2e8 pairs per cell)
+        if (d < bd) { bd = d; best = s; }
+      }
+      if (best >= 0) votes[best] += u8[8 * b + 6] === 1 ? 1 : -1;
+    }
+    for (let s = 0; s < t.sn; s++) if (votes[s] > 0) { const j = 4 * (t.so + s) + 3; st[j] = -Math.abs(st[j]); nMarked++; }
+  }
+  return nMarked;
+}
+
 export async function loadLibrary(feat: Features, progress: (msg: string, f: number) => void): Promise<Library> {
   progress('Loading structure index', 0.12);
   const tj = await fetchJson('library/types.json');
@@ -194,6 +222,7 @@ export async function loadLibrary(feat: Features, progress: (msg: string, f: num
   progress('Loading residue coordinates', 0.15);
   const raw = await fetchBin('library/beads.bin', (n, t) => progress('Loading residue coordinates', 0.15 + 0.4 * (t ? n / t : 0)));
   const st = new Float32Array(await fetchBin('library/spheretree.bin'));
+  const nNucSph = markNucleicSpheres(types, raw, q, st);
   let modes = new Uint32Array(4), modeIdx: Record<string, number[]> = {}, modeCap = 0;
   if (!isAbsent('library/modes.json')) try {
     const mj = await fetchJson('library/modes.json');
@@ -252,6 +281,7 @@ export async function loadLibrary(feat: Features, progress: (msg: string, f: num
   types.forEach((t, i) => byId.set(t.id, i));
   const moduleOf = new Int32Array(types.length).fill(-1);
   for (const [ti, m] of Object.entries(modOf)) moduleOf[Number(ti)] = m;
+  if (nNucSph) console.info(`sphere tree: ${nNucSph} nucleic-acid spheres (drawn in the type's nucleic colour)`);
   return { types, beads, st, clusters, typeInfo, modes, modeCap, modules, moduleOf, nClusters: nC, byId, libTag: tj.lib_tag ?? null };
 }
 

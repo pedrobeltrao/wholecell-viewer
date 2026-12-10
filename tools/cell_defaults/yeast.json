@@ -90,7 +90,7 @@
    "display_as": "peroxisomal membrane"
   },
   "chromatin_nucleosome": {
-   "colour": "#F4B26A",
+   "colour": "#E8833A",
    "display_as": "chromatin (nucleosome)"
   },
   "NE_pore_NPC": {
@@ -295,7 +295,8 @@
  "special_colours": {
   "cell_surface": "#D3DFEE",
   "membrane_band": "#F8E3A0",
-  "backdrop": "#F6F1E7"
+  "backdrop": "#F6F1E7",
+  "dna": "#F1E6C8"
  },
  "classes": [
   {
@@ -353,12 +354,13 @@
   },
   {
    "key": "nucleosomes",
-   "name": "Chromatin",
+   "name": "Nucleosomes",
    "patterns": [
-    "nucleosome"
+    "nucleosome",
+    "HHO1"
    ],
-   "colour": "#F4B26A",
-   "colour2": "#E07636",
+   "colour": "#E8833A",
+   "colour2": "#F1E6C8",
    "own_switch": true,
    "no_motion": true
   },
@@ -414,9 +416,17 @@
   },
   {
    "pattern": "nucleosome",
-   "colour": "#F4B26A",
-   "colour2": "#E07636",
-   "cls": "nucleosome"
+   "colour": "#E8833A",
+   "colour2": "#F1E6C8",
+   "cls": "nucleosome",
+   "legend": "nucleosome (histone octamer)"
+  },
+  {
+   "pattern": "HHO1",
+   "colour": "#B35A1F",
+   "colour2": "#B35A1F",
+   "cls": "nucleosome",
+   "legend": "linker histone H1"
   },
   {
    "pattern": "NPC",
@@ -963,6 +973,14 @@
    "depth": [
     "NE"
    ]
+  },
+  {
+   "kind": "like",
+   "name": "Nucleosomes (close-up)",
+   "of": "Chromatin",
+   "width": 90,
+   "slab": 25,
+   "caption": "Chromatin close-up in a 25 nm slab (depth-cued): histone octamers (orange) wrapped by 1.7 turns of DNA (cream) and joined by linker DNA, with linker histone H1 (dark orange); other nuclear proteins in their compartment colours."
   },
   {
    "kind": "region",

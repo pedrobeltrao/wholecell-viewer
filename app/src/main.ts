@@ -531,6 +531,7 @@ function renderLegend() {
   if (m === 0) {
     const items = feat.legend?.length ? feat.legend.map(x => sw(x.colour, x.label))
       : [...feat.classes.map(c => sw(c.colour, c.name)), ...regionGroups().map(g => sw(g.colour, g.label))];
+    if (feat.polylines || feat.classes.some(c => c.key === 'nucleosomes')) items.push(sw(dnaColour(), 'DNA (nucleosomal and linker)'));
     if (hasLipids()) items.push(sw(FIXED_PAL[40], 'lipid head'), sw(FIXED_PAL[41], 'lipid tail'));
     if (feat.features?.open_face) items.push(sw(FIXED_PAL[61], 'flat face: edge of the imaged volume'));
     el.innerHTML = items.join('');
@@ -694,7 +695,10 @@ function buildUI() {
   const tileMeshes = sumIdx(idx.nTri) > 0;
   const classes: [string, string, (on: boolean) => void][] = ([
     ...feat.classes.filter(c => c.own_switch !== false && typesMatching(c.patterns).length > 0).map(c => [c.name, c.colour, (on: boolean) => setTypeHidden(c.patterns, !on)]),
-    sumIdx(idx.nPoly) > 0 && ['Polymers (RNA, DNA)', '#B0437A', (on: boolean) => { setFree(0, on); setFree(1, on); }],
+    // DNA threads (linker DNA between nucleosomes, rDNA, mtDNA) and RNA threads have separate switches (2026-12-05):
+    // chromatin views can show nucleosomes + DNA alone
+    sumIdx(idx.nPoly) > 0 && ['RNA threads', FIXED_PAL[48], (on: boolean) => setFree(0, on)],
+    sumIdx(idx.nPoly) > 0 && ['DNA', dnaColour(), (on: boolean) => setFree(1, on)],
     tileMeshes && ['Lipids', '#F3C643', (on: boolean) => { fs.showLipids = on; dirty = true; }],
     ['Membranes', '#F8E3A0', (on: boolean) => { fs.showMeshes = on; dirty = true; }],
     ...regionGroups().map(g => [g.label, g.colour, (on: boolean) => setRegions(g.ids, on)]),
@@ -788,6 +792,8 @@ function setTypeHidden(ids: string[], hidden: boolean) {
   for (const i of typesMatching(ids)) { if (hidden) typeFlags[i] |= 2; else typeFlags[i] &= ~2; }
   R.device.queue.writeBuffer(R.typeFlags, 0, typeFlags); dirty = true;
 }
+/** colour of DNA threads (palette 49; features.json special_colours.dna overrides) */
+function dnaColour(): string { return feat.special_colours?.dna ?? FIXED_PAL[49]; }
 function setFree(kind: number, on: boolean) { if (on) fs.freeHide &= ~(1 << kind); else fs.freeHide |= 1 << kind; dirty = true; }
 /** true if any library type has copies in region i (types.json 'regions'), or the library carries no per-region counts */
 function hasRegion(i: number): boolean {
