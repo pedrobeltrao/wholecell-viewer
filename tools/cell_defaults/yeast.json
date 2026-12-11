@@ -859,7 +859,7 @@
   {
    "kind": "membrane",
    "name": "Cortical ER",
-   "caption": "Cortical ER sheet 27 nm beneath the plasma membrane, with Sec61 and Ssh1 translocons and ribosomes along its cytoplasmic face.",
+   "caption": "Cortical ER sheet 27 nm beneath the plasma membrane, with Sec61 and Ssh1 translocon complexes in its membrane (ribosomes are not docked on them in this model).",
    "width": 320,
    "slab": 40,
    "membrane": "ER",
@@ -868,7 +868,7 @@
   {
    "kind": "label",
    "name": "Cytoplasm",
-   "caption": "Crowded cytoplasm (~180 mg/mL of protein and RNA): 80S ribosomes (pink), most of them threaded on mRNAs as polysomes, with glycolytic enzymes and tRNAs.",
+   "caption": "Crowded cytoplasm (~184 mg/mL of macromolecules, ~147 mg/mL of it protein): 80S ribosomes (pink), most of them threaded on mRNAs as polysomes, with glycolytic enzymes and tRNAs.",
    "width": 160,
    "slab": 30,
    "label": "cytosol",
@@ -922,7 +922,7 @@
   {
    "kind": "region",
    "name": "Eisosome",
-   "caption": "Eisosome: a plasma-membrane furrow about 50 nm deep and 300 nm long (MCC), its half-pipe bottom lined by a lattice of Pil1 (dark blue) and Lsp1 (light blue) BAR-domain dimers in their native arrangement (8QB7, 8QB8; Kefauver et al. 2024), amphipathic helices inserted into the inner leaflet. About 30 per cell.",
+   "caption": "Eisosome: a plasma-membrane furrow about 50 nm deep and 300 nm long (MCC), its half-pipe bottom lined by a lattice of Pil1 (dark blue) and Lsp1 (light blue) BAR-domain dimers in their native arrangement (8QB7, 8QB8; Kefauver et al. 2024), amphipathic helices inserted into the inner leaflet. 22 furrows in this cell (about 30 per cell measured). The lattices hold only about 7% of the cell's Pil1 and Lsp1; the rest are packed elsewhere on the plasma membrane.",
    "width": 160,
    "slab": 60,
    "region": "eisosomes",
@@ -980,7 +980,7 @@
    "of": "Chromatin",
    "width": 90,
    "slab": 25,
-   "caption": "Chromatin close-up in a 25 nm slab (depth-cued): histone octamers (orange) wrapped by 1.7 turns of DNA (cream) and joined by linker DNA, with linker histone H1 (dark orange); other nuclear proteins in their compartment colours."
+   "caption": "Chromatin close-up in a 25 nm slab (depth-cued): histone octamers (orange) wrapped by DNA (cream) and joined by linker DNA. About 1 in 10 nucleosomes carries the linker histone Hho1 (dark orange) and keeps its DNA ends closed; the others have 10 bp unwrapped at each end. Other nuclear proteins in their compartment colours."
   },
   {
    "kind": "region",
@@ -1025,7 +1025,7 @@
   {
    "kind": "label",
    "name": "Mitochondrion",
-   "caption": "Mitochondrial tubule: outer and inner membranes, lamellar cristae lined at their rims by rows of ATP synthase dimers (8F39 monomers in the 4B2Q dimer arrangement), and the protein-dense matrix (~210 mg/mL) with free mitoribosomal subunits.",
+   "caption": "Mitochondrial tubule: outer and inner membranes, lamellar cristae with rows of ATP synthase dimers at their rims (8F39 monomers in the 4B2Q dimer arrangement; 28% of the ATP synthase, the rest single in the inner membrane), and the dense matrix (~200 mg/mL of protein) with free mitoribosomal subunits.",
    "width": 420,
    "slab": 40,
    "label": "mito_matrix",
@@ -1066,7 +1066,7 @@
   }
  ],
  "model_doc": "cell_docs/yeast_MODEL.md",
- "model_note": "Model description by G. Magnusson, written for build X of his yeast model and adapted to the build shown here, {build_id} (release tag paper-yeast-v10chr): numbers were re-measured on this build where its files allow; the others carry the label of the earlier build they come from.",
+ "model_note": "Model description by G. Magnusson, written for his yeast model and adapted to the build shown here, {build_id} (release tag paper-yeast-v10chr); numbers are measured on this build.",
  "attribution": {
   "title": "Saccharomyces cerevisiae whole-cell structural model",
   "authors": "G. Magnusson and the P. Beltrao lab (ETH Zurich)",

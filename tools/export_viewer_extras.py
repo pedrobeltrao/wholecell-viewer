@@ -846,6 +846,8 @@ def step_bookmarks(C):
                 if not src:
                     raise ValueError("no source bookmark")
                 b.update({kk: src[kk] for kk in ("caption", "target", "normal", "up", "width", "slab")})
+                if spec.get("caption"):                     # the cell defaults may replace the copied caption text
+                    b["caption"] = spec["caption"]
                 got = name_of.get(lab(src["target"]), "?")
                 ok = not spec.get("expect") or got in spec["expect"]
                 notes.append(f"{nm}: copied from v7 (same model frame; label at target {got}{'' if ok else ' -- UNEXPECTED'})")

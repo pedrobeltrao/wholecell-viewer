@@ -20,8 +20,9 @@ They have not been peer reviewed and are still being checked.
 | Plasma membrane area | 678 µm² |
 | Macromolecules in the viewer | 990.0 million: 918.7 million packed plus 71.3 million in pre-placed structures |
 | Packed species | 16,027 (single proteins, complexes, homo-oligomers, AlphaFold dimers) |
-| Protein | 100 pg per cell; 13,824 proteins with non-zero copies (1.6 billion protein molecules) |
-| Placement | 98.6% of requested copies and 97.9% of requested mass placed |
+| Protein | 100.0 pg per cell in the inventory (13,824 proteins with non-zero copies, 1.6 billion protein molecules); 99.5 pg placed |
+| Macromolecular mass placed | 110.8 pg: the placed protein plus 11.3 pg of rRNA and nucleosomal DNA in ribosomes, nucleosomes and other RNA-protein structures |
+| Packing | 98.6% of the copies and 97.9% of the mass requested from the packer placed |
 
 ## The imaged volume and its edge
 
@@ -62,10 +63,10 @@ open boundary: it has no plasma membrane, no membrane proteins and no lipids, an
 
 **Fixed counts and nucleic acids.**
 
-- Chromatin: 28.19 million nucleosomes on 46 chromosome chains (a diploid genome with the Jurkat copy-number changes),
-  24.5 million linker histones H1, about 13,100 RNA polymerase II complexes with their nascent transcripts, 25,441 CTCF
+- Chromatin: 28.09 million nucleosomes on 46 chromosome chains (a diploid genome with the Jurkat copy-number changes),
+  24.4 million linker histones H1, about 13,100 RNA polymerase II complexes with their nascent transcripts, 25,441 CTCF
   and about 14,400 cohesin complexes.
-- Ribosomes: 2.13 million cytoplasmic 80S ribosomes (with their rRNA).
+- Ribosomes: 2.16 million cytoplasmic 80S ribosomes in the inventory (with their rRNA); 2.13 million are placed.
 - mRNA: 250,000 molecules (215,000 cytoplasmic, 35,000 nuclear; mean length about 1,920 nucleotides). The total is an
   estimate from single-cell RNA-seq counts and an assumed capture efficiency.
 - Nuclear pore complexes: 2,696 (11 per µm² of nuclear envelope).
@@ -94,8 +95,9 @@ evaluated by one rule table that the pipeline and the viewer share.
 - **ER:** from the EM ER segmentation and prediction (1,090 µm² of membrane), cut back around the Golgi stack.
 - **Endo-lysosomal system:** endosomes, lysosomes and vesicles of the EM merged into one compartment (27 objects lying
   mostly inside the Golgi stack removed).
-- **Golgi:** cell 1's own Golgi lies mostly outside the imaged volume, so the main Golgi ribbon of cell 10 of the same
-  dataset (cisternae resolved in its membrane segmentation) was copied next to cell 1's centrosome. The nucleus,
+- **Golgi:** the EM segmentation of cell 1 has almost no Golgi (0.09 µm³, at the edge of the imaged volume, where Golgi
+  stacks are seen in the raw EM; most of the cell's Golgi probably lies beyond that edge). The main Golgi ribbon of cell 10
+  of the same dataset (cisternae resolved in its membrane segmentation) was therefore copied next to cell 1's centrosome. The nucleus,
   mitochondria and cortex keep their space; the Golgi gives way there. Lumen 2.4 µm³, membrane 175 µm²; the space
   between cisternae is cytosol.
 - **Centrosome:** a pair of centrioles placed near the microtubule-organising centre seen in the EM.
@@ -125,7 +127,7 @@ Each protein gets compartment weights from annotation and measurement, then cura
 - Actin-binding proteins: the cortex, up to 150 nm under the plasma membrane.
 - Peripheral membrane binders: a 20 nm shell on the cytosolic side of the plasma membrane, endo-lysosomes and Golgi.
 - Nucleolar proteins (HPA nucleoli) and nuclear speckle proteins (for example SRSF splicing factors, SON, SRRM2): a share
-  in the nucleolus or the speckles, capped by the space available.
+  in the nucleolus or the speckles, capped by the space available. Nucleolin is an exception in this build (see Known limitations).
 - Nuclear transport receptors and pore-associated proteins: a shell within 200 nm of a pore axis on both faces of the
   nuclear envelope, and FG-binding receptors in the pore channel.
 - Pericentriolar material (within 400 nm of the centrioles), microtubule plus-end and lattice binders (bands along the
@@ -161,19 +163,21 @@ These are placed first and treated as fixed obstacles by the packer.
   nucleosomes carry linker histone H1 and keep closed DNA entry and exit; the H1-free 13% are open (about 10 bp
   unwrapped at each end). A short Monte Carlo relaxation with face-to-face nucleosome attraction followed. RNA
   polymerase II on expressed genes with nascent RNA, CTCF and cohesin were added. Chromatin inside the nuclear speckles
-  was removed (101,865 nucleosomes), because the speckles were added after the chromatin model was built.
+  was removed (101,865 nucleosomes), because the speckles were added after the chromatin model was built, and so were
+  the 3,298 nucleosomes whose centres fell in the perinuclear space. Of the placed nucleosome centres, 13 lie outside the
+  nucleus.
 - **Nuclear pores:** one NPC scaffold (PDB 7R5K) in each of the 2,696 pores.
 - **Lamina:** a lattice of LMNB1, LMNB2 and LMNA rods under the inner nuclear membrane, clear of the pores and of
-  chromatin (473,872 lamins, 19% of the lamin copies; the rest are nucleoplasmic).
+  chromatin. The lattice holds 473,872 lamins, 18.9% of the lamin copies; the rest are packed in the nucleoplasm.
 - **Microtubules:** 1,360 microtubules (1,456 µm in total, about 78% of the length traced directly in the EM) as
   13-protofilament lattices of tubulin dimers, plus the two centrioles.
 - **Cortical actin:** about 14 million actin subunits in filaments within 150 nm of the plasma membrane.
-- **Polysomes:** 70% of the cytoplasmic ribosomes sit on mRNA chains. Ribosomes detected in the EM are placed at their
-  measured positions and seed the chains; ER-bound ones stay next to the ER. 1.66 million ribosomes are pre-placed and
-  0.47 million free 80S ribosomes are packed.
+- **Polysomes:** 1.66 million ribosomes, 78% of the 2.13 million placed cytoplasmic ribosomes, sit on mRNA (1.49 million
+  in chains of two or more). Ribosomes detected in the EM are placed at their measured positions and seed the chains;
+  ER-bound ones stay next to the ER. The other 0.47 million 80S ribosomes are packed as free ribosomes.
 - **mRNA:** threads through the polysomes and free mRNAs, one bead per 5 nucleotides.
-- **ATP synthase:** 415,420 ATP synthase monomers in dimer rows along the crista rims; the rest are packed in the inner
-  membrane.
+- **ATP synthase:** 207,710 dimers (415,420 monomers, 68% of the dimers requested) in rows along the crista rims; the
+  other 193,007 monomers are packed in the inner membrane.
 - **Mitochondrial DNA:** nucleoids of about 1.4 genomes in the matrix.
 
 ## Packing
@@ -204,15 +208,15 @@ Checks run on this build:
   nuclear background of the HPA annotations) the agreement score is 0.83 (0.91 weighted by mass) and the largest
   compartment is annotated in 88% of proteins. Against a held-out half of the HPA annotations made in Jurkat cells
   (52 proteins) the score is 0.71 (0.83 by mass).
-- **Densities:** macromolecule concentration 168 mg/ml in the cytosol, 124 mg/ml in the nucleoplasm, 177 mg/ml in the
-  mitochondrial matrix and 97 mg/ml in the ER lumen.
+- **Densities:** macromolecular concentration (protein, rRNA and nucleosomal DNA) 168 mg/ml in the cytosol, 124 mg/ml in
+  the nucleoplasm, 177 mg/ml in the mitochondrial matrix and 97 mg/ml in the ER lumen. Protein alone: 152 mg/ml in the
+  cytosol and 112 mg/ml in the nucleoplasm.
 - **Ribosome spacing:** the median nearest-neighbour distance between cytoplasmic ribosomes is 27.1 nm in the EM
   (730,960 detected ribosomes) and 33.8 nm in the model thinned to the same count (29.0 nm with all model ribosomes).
-- **Chromatin versus the same cell's EM** (measured on the earlier nucleosome placement along the same polymer model;
-  the 100 nm densities of the two placements correlate at 0.93): voxel correlation 0.66 at 250 nm smoothing and
-  radial-profile correlation 0.81 (both fitted), 0.53 at 100 nm smoothing (held out). The contact-probability slope is
-  -1.29 against -1.13 in Jurkat Hi-C, and the texture correlation length is shorter than in the EM (50 versus 162 nm,
-  held out).
+- **Chromatin versus the same cell's EM** (measured on the nucleosomes of this build): voxel correlation 0.66 at 250 nm
+  smoothing and radial-profile correlation 0.83 (both fitted), 0.53 at 100 nm smoothing (held out). Compartment strength
+  is 5.40 against 5.30 in Jurkat Hi-C (fitted), the contact-probability slope -1.28 against -1.13 (100 kb to 3 Mb), and
+  the texture correlation length is shorter than in the EM (47 versus 162 nm, held out).
 - **Nucleosomes** (whole nucleus): 181 µM in the nucleoplasm, nearest-neighbour distance 10.9 nm and consecutive
   nucleosomes 26.1 nm apart (medians), with a stacking peak at 7 nm in the pair distribution.
 - **Copy-number consistency:** histone copies are 0.93 times the placed nucleosomes; nucleoporin copies 0.83 times the
@@ -252,7 +256,7 @@ Checks run on this build:
 - Chromatin lacks the second mode of nucleosome-triplet angles (about 85°) and of i to i+2 distances (about 28 nm)
   seen in cells; it would need more strongly unwrapped nucleosomes than the model has.
 - SEC-MS suggests that about 31% of the protein mass is bound in complexes that the model shows as free monomers.
-- 2.1% of the requested protein mass (1.9 pg) is not placed, nearly half of it in the cytosol, the rest mostly in the
+- 2.1% of the protein mass requested from the packer (1.9 pg) is not placed, nearly half of it in the cytosol, the rest mostly in the
   ER lumen, the cortex and the mitochondria. The perinuclear space is empty.
 - Only 1 in 1.35 of the Golgi transmembrane-protein copies is requested, because the modelled Golgi membrane
   (175 µm²) is smaller than expected for this Golgi (236 µm²).
@@ -260,6 +264,19 @@ Checks run on this build:
   polysome chains, and linker DNA beads at the entry and exit of their nucleosomes).
 - Intermediate filaments are not built as filaments; peroxisomes and lipid droplets are absent.
 - The mRNA total is not calibrated by single-molecule counting.
+
+**Build-content issues** (known for this build):
+
+- Integrins are placed as monomers (ITGB1 89,511, ITGAL 30,041 and ITGB2 23,458 copies): no integrin heterodimer such
+  as LFA-1 is assembled. A third of ITGB2 is instead paired with the lysosomal protein SCARB2 by the general AlphaFold
+  dimer rule, a biologically implausible pair.
+- The lamina lattice holds only 18.9% of the lamin copies; the rest are packed in the nucleoplasm.
+- Nucleolin (NCL) is not placed in the nucleolus: a renamed gene symbol kept it from matching its RNA and HPA records,
+  so it is split between the cytosol and the nucleoplasm (76 renamed genes, 0.47 pg, lack an RNA match).
+- The copy-number edits were not applied, so CD3 is not capped by the TCR-CD3 complex (508,944 free CD3E beside 54,447
+  TCR-CD3 complexes), and the plasma-membrane topology correction was not applied.
+- Some species are strongly under-placed, mostly large or membrane proteins in crowded compartments (for example the
+  inner-membrane protein IMMT, 2.6% of its copies).
 
 ## Data sources and licences
 

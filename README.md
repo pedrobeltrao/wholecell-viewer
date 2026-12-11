@@ -90,7 +90,7 @@ section map and picking; in WGSL for the cut-face fill. Both are ports of the pi
 
 ## Data hosting
 
-Tiles are ~13 GB (Jurkat) and ~0.4 GB (yeast) per build and are never committed. Each build is deposited as one
+Tiles are ~19 GB (Jurkat) and ~0.8 GB (yeast) per build and are never committed. Each build is deposited as one
 immutable folder `<cell id>/<build id>/` (Hugging Face dataset or Zenodo), and the registry's `data_base` points to it.
 The host must allow CORS and HTTP Range requests (Hugging Face `resolve/` URLs do). The app is a static site (GitHub
 Pages or any static host). The published registry `app/public/cells.json` points at the Hugging Face dataset
