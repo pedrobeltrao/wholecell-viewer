@@ -359,9 +359,10 @@ function flyToNearest(type: number) {
 }
 
 // ---------------------------------------------------------------- picking & inspection
-async function pickAt(cx: number, cy: number) {
+async function pickAt(cx: number, cy: number, urgent = true) {
   const dpr = R.width / canvas.clientWidth;
-  return R.pick(cx * dpr, cy * dpr);
+  dirty = true;   // the pick is read back after a frame: request one (an idle view draws none)
+  return R.pick(cx * dpr, cy * dpr, urgent);
 }
 function srcLabel(t: Library['types'][number]) {
   if (t.src === 'PDB') return 'PDB ' + t.pdb;
@@ -954,8 +955,7 @@ function hover(x: number, y: number) {
   const now = performance.now();
   if (hoverBusy || now - hoverT < 90) return;
   hoverT = now; hoverBusy = true;
-  dirty = true;
-  pickAt(x, y).then(r => {
+  pickAt(x, y, false).then(r => {
     hoverBusy = false;
     const d = describe(r.id), el = $('hover');
     if (!d.title || d.kind === 'none') { el.style.display = 'none'; return; }
@@ -1104,6 +1104,7 @@ function loop(now: number) {
   if (fs.motion > 0) dirty = true;          // illustrative motion: redraw every frame
   if (dyn.tick(dt)) dirty = true;           // tracer dynamics playing
   if (now - lastUpdate > 90) tileTick();
+  if (R.pickQueue.length && !R.pickBusy) dirty = true;   // more picks queued: one per frame
   if (dirty && !gpuBusy) {
     dirty = false;
     renderNow();

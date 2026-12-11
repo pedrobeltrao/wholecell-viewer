@@ -54,7 +54,9 @@ export class Renderer {
   colorTex!: GPUTexture; idTex!: GPUTexture; depthTex!: GPUTexture;
   width = 0; height = 0;
   usedInstPages = 0; usedLipPages = 0; usedFreePages = 0;
-  pickPending: null | { x: number; y: number; resolve: (r: { id: number; depth: number }) => void } = null;
+  /** pick requests waiting for a frame, one read back per frame. A queue, not one slot: a hover pick arriving while a
+   *  click waits for a slow frame (busy views) used to replace the click, whose promise then never resolved (no panel). */
+  pickQueue: { x: number; y: number; resolve: (r: { id: number; depth: number }) => void }[] = [];
   pickBusy = false; statsBusy = false;
   stats = { l0: 0, l1: 0, l2: 0, lip: 0, fre: 0, ninst: 0 };
   lastStatsT = 0;
@@ -462,9 +464,9 @@ export class Renderer {
     const cpass = enc.beginRenderPass({ colorAttachments: [{ view: out.createView(), loadOp: 'clear', storeOp: 'store', clearValue: { r: 1, g: 1, b: 1, a: 1 } }] });
     cpass.setPipeline(this.pipes.comp as GPURenderPipeline); cpass.setBindGroup(0, this.bg.g0); cpass.setBindGroup(1, this.bg.comp); cpass.draw(3);
     cpass.end();
-    let pick = null as null | NonNullable<Renderer['pickPending']>;
-    if (this.pickPending && !this.pickBusy) {
-      pick = this.pickPending; this.pickPending = null;
+    let pick = null as null | Renderer['pickQueue'][number];
+    if (this.pickQueue.length && !this.pickBusy) {
+      pick = this.pickQueue.shift()!;
       const x = Math.max(0, Math.min(this.width - 1, Math.floor(pick.x))), y = Math.max(0, Math.min(this.height - 1, Math.floor(pick.y)));
       d.queue.writeBuffer(this.pickParams, 0, new Uint32Array([x, y, 0, 0]));
       const pp = enc.beginComputePass();
@@ -494,8 +496,9 @@ export class Renderer {
     }
   }
 
-  pick(x: number, y: number): Promise<{ id: number; depth: number }> {
-    return new Promise(res => { this.pickPending = { x, y, resolve: res }; });
+  /** read the id/depth under pixel (x, y) after the next frame; urgent requests (clicks) go before queued hover picks */
+  pick(x: number, y: number, urgent = true): Promise<{ id: number; depth: number }> {
+    return new Promise(res => { const q = { x, y, resolve: res }; if (urgent) this.pickQueue.unshift(q); else this.pickQueue.push(q); });
   }
 
   setMeshSlot(slot: number, under: boolean) {
