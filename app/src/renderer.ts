@@ -11,7 +11,7 @@ export const ID_INST = 0x40000000, ID_LIPID = 0x80000000, ID_FREE = 0xC0000000;
 
 export interface FrameState {
   cutOn: boolean; plane: [number, number, number, number]; slab: number;
-  colorMode: number; freeHide: number; highlight: boolean;
+  colorMode: number; freeHide: number; highlight: number;   // highlight: 0 off, 1 module, 2 one type
   selId: number; shaded: boolean; organelle: boolean; motion: number;
   l0px: number; l1px: number; minpx: number; outline: number;
   showMeshes: boolean; showLipids: boolean; renderScale: number;
@@ -383,7 +383,7 @@ export class Renderer {
     f.set([fs.l0px, fs.l1px, fs.minpx, 0.6], 64);
     f.set([this.width, this.height, 1 / this.width, 1 / this.height], 68);
     f.set(cam.frustum(aspect), 72);
-    u.set([fs.colorMode, 0, fs.freeHide, fs.highlight ? 1 : 0], 96);
+    u.set([fs.colorMode, 0, fs.freeHide, fs.highlight], 96);
     u.set([fs.selId >>> 0, 0, fs.shaded ? 1 : 0, fs.organelle ? 1 : 0], 100);
     f.set([this.qstep, 0.8, fs.outline, Math.min(window.devicePixelRatio || 1, 2) * fs.renderScale], 104);
     f.set([0, this.outerMem, 0, cam.near()], 108);

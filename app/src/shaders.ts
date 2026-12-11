@@ -29,7 +29,7 @@ struct U {
   lod: vec4f,             // x L0 bead px, y L1 instance px, z min px for free spheres/lipids, w protein bead radius
   vp: vec4f,              // width, height, 1/w, 1/h
   frustum: array<vec4f, 6>,  // camera-relative planes, inside: dot(n,p)+w >= 0
-  modes: vec4u,           // x colorMode, y unused (region visibility: palette w), z hidden free-sphere kinds, w highlightActive
+  modes: vec4u,           // x colorMode, y unused (region visibility: palette w), z hidden free-sphere kinds, w highlight (0 off, 1 module, 2 one type)
   sel: vec4u,             // x selected id, y selected type+1, z shaded(1), w organelle mode
   misc: vec4f,            // x QSTEP, y nucleic bead radius, z outline strength, w dpr
   cell: vec4f,            // x unused, y outer membrane code (membranes view), z unused, w near
@@ -75,7 +75,7 @@ struct Inst { t: u32, region: u32, flags: u32, p: vec3f, q: vec4f, seed: u32 };
 @group(0) @binding(1) var<storage, read> inst: array<vec4u>;
 @group(0) @binding(2) var<storage, read> pageOrg: array<vec4f>;       // xyz origin (camera-relative is computed), w = bitcast count
 @group(0) @binding(3) var<storage, read> types: array<TypeInfo>;
-@group(0) @binding(4) var<storage, read> typeFlags: array<u32>;       // bit0 highlight, bit1 hidden, bit2 own class, bit3 no motion
+@group(0) @binding(4) var<storage, read> typeFlags: array<u32>;       // bit0 highlight, bit1 hidden, bit2 own class, bit3 no motion, bit4 hidden by 'only this molecule'
 
 fn decodeInst(i: u32) -> Inst {
   let w = inst[i];
@@ -150,7 +150,7 @@ struct Cluster { c: vec4f, info: vec4u };   // centre xyz, radius; bead offset, 
 @group(1) @binding(4) var<storage, read> clusters: array<Cluster>;
 
 fn visibleClass(t: TypeInfo, region: u32, tf: u32) -> bool {
-  if ((tf & 2u) != 0u) { return false; }
+  if ((tf & 18u) != 0u) { return false; }
   // bit2: molecule classes with their own Show switch (ribosomes, cytoskeleton, ...) ignore the compartment filter
   if ((tf & 4u) == 0u && (regionFlags(region) & 1u) == 0u) { return false; }
   return true;
@@ -415,9 +415,13 @@ fn instColor(I: Inst, T: TypeInfo, kind: u32, plddt: f32, id: u32) -> vec3f {
   } else {                    // compartment only
     c = palette[PAL_REGION + I.region].xyz;
   }
-  if (u.modes.w == 1u && (typeFlags[I.t] & 1u) == 0u) {
+  if (u.modes.w != 0u && (typeFlags[I.t] & 1u) == 0u) {
     let g = dot(c, vec3f(0.3, 0.59, 0.11));
     c = mix(vec3f(g), vec3f(0.93), 0.72);
+  } else if (u.modes.w == 2u && mode == 0u) {
+    // one highlighted type in the compartment palette: a saturated magenta, as many palette colours are pale
+    // yellows/greys that vanish against the faded cell (data colourings keep their colour)
+    c = mix(vec3f(0.92, 0.10, 0.45), c, 0.12);
   }
   if (u.sel.x == id && id != 0u) { c = mix(c, vec3f(1.0, 0.92, 0.2), 0.55); }
   return c;

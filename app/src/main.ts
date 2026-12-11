@@ -32,7 +32,7 @@ const cam = new Camera();
 const canvas = $<HTMLCanvasElement>('gpu');
 
 const fs: FrameState = {
-  cutOn: true, plane: [0, 0, 1, 0], slab: 60, colorMode: 0, freeHide: 0, highlight: false,
+  cutOn: true, plane: [0, 0, 1, 0], slab: 60, colorMode: 0, freeHide: 0, highlight: 0,
   selId: 0, shaded: true, organelle: false, motion: 0, l0px: 1.6, l1px: 2.5, minpx: 0.3, outline: 1, showMeshes: true, showLipids: true, renderScale: 1, memColors: false,
 };
 let planeFollow = false;
@@ -251,22 +251,35 @@ function tourStep(now: number) {
 let selModule = -1;
 /** highlight every type of one interaction module (legend of the module colouring); -1 clears */
 function setModule(m: number) {
-  if (selType >= 0) { typeFlags[selType] &= ~1; selType = -1; renderSelType(); }
+  if (selType >= 0) { setSolo(false); typeFlags[selType] &= ~1; selType = -1; renderSelType(); }
   selModule = m;
   for (let i = 0; i < typeFlags.length; i++) {
     if (m >= 0 && lib.moduleOf[i] === m) typeFlags[i] |= 1; else typeFlags[i] &= ~1;
   }
-  fs.highlight = m >= 0;
+  fs.highlight = m >= 0 ? 1 : 0;
   R.device.queue.writeBuffer(R.typeFlags, 0, typeFlags);
   renderLegend();
   dirty = true;
 }
 function setType(t: number) {
   if (selModule >= 0) setModule(-1);
+  if (t !== selType) setSolo(false);
   if (selType >= 0) typeFlags[selType] &= ~1;
   selType = t;
   if (t >= 0) typeFlags[t] |= 1;
-  fs.highlight = t >= 0;
+  fs.highlight = t >= 0 ? 2 : 0;
+  R.device.queue.writeBuffer(R.typeFlags, 0, typeFlags);
+  renderSelType();
+  dirty = true;
+}
+/** 'Only this molecule': typeFlags bit4 hides every type but the selected one. It is its own bit, so the class
+ *  switches and 'Hide this type' (bit1) are left as they were, and it ends when the selected type changes or clears. */
+let solo = false;
+function setSolo(on: boolean) {
+  on = on && selType >= 0;
+  if (on === solo) return;
+  solo = on;
+  for (let i = 0; i < typeFlags.length; i++) { if (on && i !== selType) typeFlags[i] |= 16; else typeFlags[i] &= ~16; }
   R.device.queue.writeBuffer(R.typeFlags, 0, typeFlags);
   renderSelType();
   dirty = true;
@@ -279,9 +292,11 @@ function renderSelType() {
   el.style.display = 'block';
   el.innerHTML = `<div><b>${t.gene}</b> ${t.name}</div>
     <div class="sub" style="margin:3px 0 6px">${fmt(t.copies)} copies ${scopeWord()} · ${fmt(loaded)} in loaded tiles · ${srcLabel(t)}</div>
-    <div class="grid2"><button class="small" id="flyNearest">Fly to nearest</button><button class="small" id="clearType">Clear highlight</button></div>`;
+    <div class="grid2"><button class="small" id="flyNearest">Fly to nearest</button><button class="small" id="clearType">Clear highlight</button></div>
+    <button class="small" id="soloType" style="width:100%;margin-top:5px">${solo ? 'Show all molecules' : 'Only this molecule'}</button>`;
   $('flyNearest').onclick = () => flyToNearest(selType);
   $('clearType').onclick = () => setType(-1);
+  $('soloType').onclick = () => setSolo(!solo);
 }
 function searchTypes(q: string) {
   q = q.trim().toLowerCase();
@@ -808,17 +823,49 @@ function setRegions(rs: number[], on: boolean) {
 }
 
 // ---------------------------------------------------------------- input
+/** zoom by factor f (< 1: closer) keeping the point under canvas pixel (x, y) at the target depth in place */
+function zoomAt(x: number, y: number, f: number) {
+  const aspect = canvas.clientWidth / canvas.clientHeight;
+  const ray = cam.ray(x / canvas.clientWidth, y / canvas.clientHeight, aspect);
+  const pc = add(cam.eye, scale(ray, cam.dist / dot(ray, cam.fwd)));
+  const old = cam.dist; cam.zoom(f);
+  const k = 1 - cam.dist / old;
+  cam.target = add(cam.target, scale(sub(pc, cam.target), k));
+}
 function setupInput() {
   let drag: null | { x: number; y: number; btn: number; moved: number; shift: boolean } = null;
   const keys = new Set<string>();
+  // touch: two fingers pinch-zoom towards their midpoint and pan with it; one finger orbits/picks as the mouse does.
+  // (the canvas is touch-action:none and fills the window, so client coordinates are canvas coordinates)
+  const touches = new Map<number, { x: number; y: number }>();
+  let pinch: null | { d: number; x: number; y: number } = null;
+  const pinchOf = () => {
+    if (touches.size < 2) return null;
+    const [a, b] = [...touches.values()];
+    return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  };
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', (e) => {
     canvas.setPointerCapture(e.pointerId); canvas.focus();
+    if (tour) stopTour();
+    if (e.pointerType === 'touch') {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size >= 2) { drag = null; pinch = pinchOf(); canvas.classList.remove('dragging'); return; }
+    }
     drag = { x: e.clientX, y: e.clientY, btn: e.button, moved: 0, shift: e.shiftKey };
     canvas.classList.add('dragging');
-    if (tour) stopTour();
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch) {
+      const p = pinchOf();
+      if (!p) return;
+      if (p.d > 8 && pinch.d > 8) zoomAt(p.x, p.y, pinch.d / p.d);   // fingers apart = closer
+      const pxPerNm = cam.pxPerNmAtUnit(canvas.clientHeight) / cam.dist;
+      cam.pan(p.x - pinch.x, p.y - pinch.y, pxPerNm);
+      pinch = p; cam.anim = null; dirty = true;
+      return;
+    }
     if (!drag) { hover(e.clientX, e.clientY); return; }
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
@@ -832,6 +879,14 @@ function setupInput() {
     cam.anim = null; dirty = true;
   });
   const end = (e: PointerEvent) => {
+    touches.delete(e.pointerId);
+    if (pinch) {
+      // pinch over: a finger still down carries on orbiting from where it is (moved > 4: no pick when it lifts)
+      pinch = touches.size >= 2 ? pinchOf() : null;
+      const rest = [...touches.values()][0];
+      if (!pinch && rest) { drag = { x: rest.x, y: rest.y, btn: 0, moved: 99, shift: false }; canvas.classList.add('dragging'); }
+      return;
+    }
     if (!drag) return;
     const wasClick = drag.moved < 4 && drag.btn === 0;
     drag = null; canvas.classList.remove('dragging');
@@ -865,14 +920,7 @@ function setupInput() {
       cam.target = add(cam.target, scale(n, step)); setPlane(n, fs.plane[3] + step);
     } else {
       // zoom towards the cursor (Cmd: 8x slower; Ctrl is left alone because trackpad pinch arrives as Ctrl+wheel)
-      const f = Math.exp(dy * 0.0015 * (e.metaKey ? 0.125 : 1));
-      const aspect = canvas.clientWidth / canvas.clientHeight;
-      const ray = cam.ray(e.offsetX / canvas.clientWidth, e.offsetY / canvas.clientHeight, aspect);
-      const tgtDepth = cam.dist;
-      const pc = add(cam.eye, scale(ray, tgtDepth / dot(ray, cam.fwd)));
-      const old = cam.dist; cam.zoom(f);
-      const k = 1 - cam.dist / old;
-      cam.target = add(cam.target, scale(sub(pc, cam.target), k));
+      zoomAt(e.offsetX, e.offsetY, Math.exp(dy * 0.0015 * (e.metaKey ? 0.125 : 1)));
     }
     cam.anim = null; if (tour) stopTour(); dirty = true;
   }, { passive: false });
