@@ -808,17 +808,49 @@ function setRegions(rs: number[], on: boolean) {
 }
 
 // ---------------------------------------------------------------- input
+/** zoom by factor f (< 1: closer) keeping the point under canvas pixel (x, y) at the target depth in place */
+function zoomAt(x: number, y: number, f: number) {
+  const aspect = canvas.clientWidth / canvas.clientHeight;
+  const ray = cam.ray(x / canvas.clientWidth, y / canvas.clientHeight, aspect);
+  const pc = add(cam.eye, scale(ray, cam.dist / dot(ray, cam.fwd)));
+  const old = cam.dist; cam.zoom(f);
+  const k = 1 - cam.dist / old;
+  cam.target = add(cam.target, scale(sub(pc, cam.target), k));
+}
 function setupInput() {
   let drag: null | { x: number; y: number; btn: number; moved: number; shift: boolean } = null;
   const keys = new Set<string>();
+  // touch: two fingers pinch-zoom towards their midpoint and pan with it; one finger orbits/picks as the mouse does.
+  // (the canvas is touch-action:none and fills the window, so client coordinates are canvas coordinates)
+  const touches = new Map<number, { x: number; y: number }>();
+  let pinch: null | { d: number; x: number; y: number } = null;
+  const pinchOf = () => {
+    if (touches.size < 2) return null;
+    const [a, b] = [...touches.values()];
+    return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  };
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', (e) => {
     canvas.setPointerCapture(e.pointerId); canvas.focus();
+    if (tour) stopTour();
+    if (e.pointerType === 'touch') {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size >= 2) { drag = null; pinch = pinchOf(); canvas.classList.remove('dragging'); return; }
+    }
     drag = { x: e.clientX, y: e.clientY, btn: e.button, moved: 0, shift: e.shiftKey };
     canvas.classList.add('dragging');
-    if (tour) stopTour();
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch) {
+      const p = pinchOf();
+      if (!p) return;
+      if (p.d > 8 && pinch.d > 8) zoomAt(p.x, p.y, pinch.d / p.d);   // fingers apart = closer
+      const pxPerNm = cam.pxPerNmAtUnit(canvas.clientHeight) / cam.dist;
+      cam.pan(p.x - pinch.x, p.y - pinch.y, pxPerNm);
+      pinch = p; cam.anim = null; dirty = true;
+      return;
+    }
     if (!drag) { hover(e.clientX, e.clientY); return; }
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
@@ -832,6 +864,14 @@ function setupInput() {
     cam.anim = null; dirty = true;
   });
   const end = (e: PointerEvent) => {
+    touches.delete(e.pointerId);
+    if (pinch) {
+      // pinch over: a finger still down carries on orbiting from where it is (moved > 4: no pick when it lifts)
+      pinch = touches.size >= 2 ? pinchOf() : null;
+      const rest = [...touches.values()][0];
+      if (!pinch && rest) { drag = { x: rest.x, y: rest.y, btn: 0, moved: 99, shift: false }; canvas.classList.add('dragging'); }
+      return;
+    }
     if (!drag) return;
     const wasClick = drag.moved < 4 && drag.btn === 0;
     drag = null; canvas.classList.remove('dragging');
@@ -865,14 +905,7 @@ function setupInput() {
       cam.target = add(cam.target, scale(n, step)); setPlane(n, fs.plane[3] + step);
     } else {
       // zoom towards the cursor (Cmd: 8x slower; Ctrl is left alone because trackpad pinch arrives as Ctrl+wheel)
-      const f = Math.exp(dy * 0.0015 * (e.metaKey ? 0.125 : 1));
-      const aspect = canvas.clientWidth / canvas.clientHeight;
-      const ray = cam.ray(e.offsetX / canvas.clientWidth, e.offsetY / canvas.clientHeight, aspect);
-      const tgtDepth = cam.dist;
-      const pc = add(cam.eye, scale(ray, tgtDepth / dot(ray, cam.fwd)));
-      const old = cam.dist; cam.zoom(f);
-      const k = 1 - cam.dist / old;
-      cam.target = add(cam.target, scale(sub(pc, cam.target), k));
+      zoomAt(e.offsetX, e.offsetY, Math.exp(dy * 0.0015 * (e.metaKey ? 0.125 : 1)));
     }
     cam.anim = null; if (tour) stopTour(); dirty = true;
   }, { passive: false });
