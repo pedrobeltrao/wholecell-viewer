@@ -100,6 +100,58 @@
    }
   },
   {
+   "id": "ecoli",
+   "name": "Escherichia coli K-12 MG1655 (mean-size cell)",
+   "organism": {
+    "name": "Escherichia coli K-12 MG1655",
+    "taxon": 83333,
+    "strain": "MG1655"
+   },
+   "cell_type": "rod-shaped Gram-negative bacterium",
+   "state": "exponential growth in glucose minimal medium, 37 °C; mean-size cell (2.70 × 0.80 µm, bent rod)",
+   "data_base": "https://huggingface.co/datasets/pedrobeltrao/wholecell-viewer-data/resolve/main/ecoli/20261212-93434de-s20261211-v7/",
+   "build": {
+    "build_id": "20261212-93434de-s20261211-v7",
+    "stamp": "BUILD_STAMP.json",
+    "stamp_sha256": "2952f2547b34b220fcad9d24efc19e6f704b25c481f2cced0aa7e896335723e7",
+    "aliases": [
+     "ecoli-v7"
+    ]
+   },
+   "files": {
+    "index": "tiles/index.json",
+    "regions": "regions.json",
+    "geometry": "geometry.json",
+    "fields": "geometry_G.bin",
+    "meshes": "organelle_meshes.bin.gz",
+    "bookmarks": "bookmarks.json",
+    "model_doc": "MODEL.md",
+    "features": "features.json",
+    "library": "library/types.json",
+    "types_tiles": "types_tiles.bin",
+    "attribution": "attribution.md"
+   },
+   "thumbnail": "thumb.png",
+   "stats": {
+    "instances": 2823054,
+    "species": 4938,
+    "volume_um3": 1.21
+   },
+   "licence": {
+    "data": "CC-BY-NC-4.0",
+    "attribution": "attribution.md"
+   },
+   "status": "preview",
+   "default_bookmark": "Whole cell",
+   "model_doc": "MODEL.md",
+   "sim_defaults": {
+    "temperature_K": 310.15,
+    "viscosity_Pa_s": 0.00069,
+    "ionic_strength_M": 0.15
+   },
+   "description": "Preview. Bent-rod cell with outer and inner membranes, periplasm and peptidoglycan layer, nucleoid with an 80 nm edge shell, 18,134 70S ribosomes and 6 flagellar motors with hooks and three 5.3 µm filaments. Not modelled: the chromosomal DNA, polysomes and mRNA, the LPS leaflet and peptidoglycan mesh; several rules are transferred from the Jurkat / yeast paper pipeline."
+  },
+  {
    "id": "yeast",
    "name": "Saccharomyces cerevisiae G1 haploid",
    "organism": {
