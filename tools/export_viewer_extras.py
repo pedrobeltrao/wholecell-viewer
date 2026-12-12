@@ -123,8 +123,8 @@ def step_link(C):
     style = C.D.get("regions", {})
     for r in R["regions"]:
         s = style.get(r["name"])
-        if s:
-            r["colour"] = s["colour"]; r["display_as"] = s["display_as"]
+        if s:     # a defaults entry may set only display_as: the config's export.regions colour then stays
+            r["colour"] = s.get("colour", r.get("colour")); r["display_as"] = s.get("display_as", r.get("display_as"))
     R["display_source"] = "tools/cell_defaults/%s.json (to be ported to config export.regions)" % C.cid
     wjson(os.path.join(out, "regions.json"), R, indent=1)
     cj = json.load(open(os.path.join(C.exp, "cell.json")))
@@ -508,6 +508,13 @@ def step_library(C):
             t["name"] = byid[t["id"] + "_oligo"]["name"]
         elif ";" in t["genes"]:
             t["name"] = "complex of " + ", ".join(t["genes"].split(";")[:6]) + (" ..." if t["genes"].count(";") > 5 else "")
+    # opt-in display metadata for types without a species row (pre-placed assemblies, e.g. E. coli flagella):
+    # cell defaults "type_meta": [{"pattern": glob, "name": ..., "src": ..., "gene": ...}], first match wins
+    import fnmatch
+    for t in types:
+        m = next((m for m in C.D.get("type_meta", []) if fnmatch.fnmatchcase(t["id"], m["pattern"])), None)
+        if m:
+            t.update({k: v for k, v in m.items() if k in ("name", "src", "gene", "genes", "pdb", "model")})
     B_ = np.concatenate(B_); K_ = np.concatenate(K_); P_ = np.concatenate(P_)
     os.makedirs(os.path.join(C.out, "library"), exist_ok=True)
     rec = np.zeros(len(B_), dtype=[("x", "<i2"), ("y", "<i2"), ("z", "<i2"), ("k", "u1"), ("p", "u1")])
@@ -619,6 +626,8 @@ def build_viewer_G(C):
         if empty or int(np.prod(h10[4:7])) == 0:
             fields.append((h10, idx, data)); finfo.append(dict(name=nm, slot=k, empty=True)); continue
         h2, i2, d2 = _subsample_field(h10, idx, data, s, reb)
+        if gd.get("f32_fields"):    # opt-in: field values rounded to float32 (analytic float64 fields, e.g. E. coli;
+            d2 = np.asarray(d2, np.float64).astype(np.float32).astype(np.float64)   # else every value is a patch)
         fields.append((h2, i2, d2))
         finfo.append(dict(name=nm, slot=k, h_nm_source=float(h10[3]), h_nm=float(h2[3]), subsample=s,
                           reband_nm=reb, bricks_stored=int((i2 >= 0).sum()), bricks_stored_source=int((idx >= 0).sum()),
@@ -834,6 +843,8 @@ def step_bookmarks(C):
         b = dict(name=nm, caption=spec.get("caption", ""), width=spec.get("width", 300), slab=spec.get("slab", 40))
         if spec.get("show"):
             b["show"] = spec["show"]
+        if spec.get("cut") is False:      # opt-in: an outside view without the cut plane (viewer: Bookmark.cut)
+            b["cut"] = False
         try:
             if k == "whole_cell":
                 ext = hi - lo
@@ -869,6 +880,7 @@ def step_bookmarks(C):
                 p = Pg[cand[np.argmin(np.linalg.norm(Pg[cand] - ref, axis=1))]]
                 u = grad(p, m)
                 p = p - u * cell.mems(p[None])[0, m]            # onto the surface
+                p = p + u * float(spec.get("offset_nm", 0.0))   # opt-in: along the SDF gradient (e.g. into the envelope)
                 if spec.get("view") == "face":
                     b.update(target=p, normal=-u, up=_unit(np.cross(u, [0.3, 0.5, 0.8])))
                 else:
@@ -877,10 +889,13 @@ def step_bookmarks(C):
                 c = lcode[spec["label"]]; cand = np.flatnonzero(Lg == c)
                 if not len(cand):
                     raise ValueError("label absent")
-                dep = np.full(len(cand), 1e9)
-                for mn in spec.get("depth", []):
-                    dep = np.minimum(dep, np.abs(Mg[cand, mcode[mn]]))
-                p = Pg[cand[np.argmax(dep)]]
+                if spec.get("near_nm") is not None:      # the label's grid point nearest a model-frame point
+                    p = Pg[cand[np.argmin(np.linalg.norm(Pg[cand] - np.asarray(spec["near_nm"], float), axis=1))]]
+                else:                                    # the point deepest from the listed membranes
+                    dep = np.full(len(cand), 1e9)
+                    for mn in spec.get("depth", []):
+                        dep = np.minimum(dep, np.abs(Mg[cand, mcode[mn]]))
+                    p = Pg[cand[np.argmax(dep)]]
                 b.update(target=p, normal=[0, 0, 1], up=[0, 1, 0])
             elif k == "pore":
                 pr = np.asarray(cell.pores)
@@ -923,6 +938,29 @@ def step_bookmarks(C):
                     b.update(target=p, normal=-u, up=_unit(np.cross(u, [0.3, 0.5, 0.8])))
                 else:
                     b.update(target=p, normal=_unit(np.cross(u, [0.3, 0.5, 0.8])), up=u)
+            elif k == "type":
+                # one copy of a type (e.g. a pre-placed flagellar motor): the instance nearest ref_nm (default: the
+                # cell's -y side); with "membrane", a cross-section through it with up = the membrane normal, the
+                # target moved onto the membrane and offset_nm along its normal
+                if S is None:
+                    S = tile_scan(C)
+                ti_ = C.ids.index(spec["type"])
+                sp_ = (S["key"] >> np.uint64(16)).astype(np.int64)
+                tl = np.unique(S["tile"][sp_ == ti_])
+                if not len(tl):
+                    raise ValueError("type has no instances")
+                ref = np.asarray(spec.get("ref_nm", (ctr + np.array([0.0, -1e5, 0.0])).tolist()), float)
+                P_ = np.concatenate([_type_instances(C, int(t), ti_) for t in tl.tolist()])
+                p = P_[np.argmin(np.linalg.norm(P_ - ref, axis=1))]
+                if spec.get("membrane"):
+                    m = mcode[spec["membrane"]]
+                    u = grad(p, m, 2.0)
+                    p = p - u * cell.mems(p[None])[0, m]          # onto the membrane
+                    u = u if np.dot(u, p - ctr) >= 0 else -u      # outward (membrane SDF signs differ: IM = -im)
+                    p = p + u * float(spec.get("offset_nm", 0.0))
+                    b.update(target=p, normal=_unit(np.cross(u, [0.3, 0.5, 0.8])), up=u)
+                else:
+                    b.update(target=p, normal=[0, 0, 1], up=[0, 1, 0])
             elif k == "clip_plane":
                 cp = next(c for c in man["domain"]["clip_planes"] if c["name"] == spec["plane"])
                 zf = float(cp["point"][2])
@@ -938,6 +976,18 @@ def step_bookmarks(C):
     wjson(os.path.join(C.out, "bookmarks.json"), out, indent=1)
     wjson(os.path.join(C.out, "_work", "bookmarks_notes.json"), notes, indent=1)
     log(f"bookmarks: {len(out)}"); [log("  " + n) for n in notes]
+
+
+def _type_instances(C, ti, sp):
+    """positions (model frame, nm) of the instances of species sp in tile ti"""
+    from wholecell.export import yct2
+    r = C.index["tiles"][ti]; cols = C.index["tile_columns"]
+    path = os.path.join(C.web, "tiles", r[cols.index("shard")]); off = int(r[cols.index("off")]); n = int(r[cols.index("gz_bytes")])
+    with open(path, "rb") as f:
+        f.seek(off); raw = zlib.decompress(f.read(n), 31)
+    D = yct2.decode_tile(raw)
+    org = np.asarray(C.index["grid"]["origin_nm"], float)
+    return (org + D["lo_rel"] + D["pos_rel"])[np.asarray(D["species"]) == sp].reshape(-1, 3)
 
 
 def _region_instance(C, ti, rid, ctr, cell=None, want=()):
@@ -966,6 +1016,16 @@ def step_features(C):
     D = C.D
     cell, ru, man, pj = C.package()
     feats = dict(D.get("features", {}))
+    if "outside_molecules" in feats:
+        # opt-in (cells with pre-placed molecules outside the geometry bbox, e.g. E. coli flagella): the box of every tile
+        # holding molecules, so the viewer's model box, camera range and exterior streaming include them
+        cols = C.index["tile_columns"]; T = C.index["tiles"]
+        ci, cn = [cols.index(k) for k in ("ix", "iy", "iz")], cols.index("n_inst")
+        ijk = np.array([[r[c] for c in ci] for r in T if r[cn] > 0], float)
+        org = np.asarray(C.index["grid"]["origin_nm"], float); tn = float(C.index["tile_nm"])
+        o = dict(feats["outside_molecules"])
+        o["bbox_nm"] = [(org + ijk.min(0) * tn).tolist(), (org + (ijk.max(0) + 1) * tn).tolist()]
+        feats["outside_molecules"] = o
     if "open_face" in feats and not any(c["name"] == feats["open_face"]["clip_plane"] for c in man.get("domain", {}).get("clip_planes", [])):
         feats.pop("open_face")
     absent = [p for p in ("library/modes.json", "library/organisation.json", "dynamics.json", "overview")
@@ -978,6 +1038,9 @@ def step_features(C):
     sw = C.index.get("sections_written", ["PALETTE", "INST"])
     has_mesh = "MESH" in sw and any(r[C.index["tile_columns"].index("n_tri")] > 0 for r in C.index["tiles"])
     has_poly = any(x.startswith("POLY") for x in sw)
+    if has_poly and "n_poly_beads" in C.index["tile_columns"]:   # POLY sections written but empty (E. coli: no DNA/mRNA)
+        cp = C.index["tile_columns"].index("n_poly_beads")
+        has_poly = any(r[cp] > 0 for r in C.index["tiles"])
     missing = [x for x in C.index.get("not_written", [])]
     notes = ("tiles carry " + ", ".join(sw) + (" (not written: " + ", ".join(missing) + ")" if missing else "")
              + ("; procedural lipids on the tile membrane meshes" if has_mesh else "; no procedural lipids (no tile meshes)")
@@ -995,6 +1058,8 @@ def step_features(C):
 def step_docs(C):
     D = C.D
     md = open(os.path.join(HERE, D["model_doc"])).read()   # relative paths: from tools/ (cell_docs/<cell>_MODEL.md)
+    if D["model_doc"].endswith(".json"):                   # or the text as JSON lines (cell_docs/<cell>_MODEL.json)
+        md = "\n".join(json.loads(md)["lines"]) + "\n"
     note = D.get("model_note", "").replace("{build_id}", C.bid)
     open(os.path.join(C.out, "MODEL.md"), "w").write(f"> **Build shown:** {note}\n\n{md}")
     A = D.get("attribution", {})
