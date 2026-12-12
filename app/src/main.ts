@@ -18,7 +18,7 @@ const fmtNm = (n: number) => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 2).
 
 declare global { interface Window { yc: any; } }
 
-interface Bookmark { name: string; caption: string; target: V3; normal: V3; up: V3; width: number; slab: number; dynamics?: string }
+interface Bookmark { name: string; caption: string; target: V3; normal: V3; up: V3; width: number; slab: number; dynamics?: string; cut?: boolean }   // cut false: outside view, no cut plane
 
 let lib: Library, idx: TileIndex, geo: GeoJson, ev: GeomEval, bookmarks: Bookmark[], typesTiles: { off: Uint32Array; tiles: Uint32Array } | null = null;
 let cell: Opened, entry: CellEntry, regions: Region[] = [], feat: Features = { features: {}, classes: [] };
@@ -134,6 +134,7 @@ async function boot() {
     const nW = Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
     const maskRegions = idx.lipidMask ?? regions.filter(r => r.kind === 'membrane').map(r => r.id);
     T = new TileManager(idx, R, lib, ev, nW, { lipids: feat.lipids ?? {}, membranes: geo.membranes, beadQ: 0.005, maskRegions });
+    T.keepOutside = !!feat.features?.outside_molecules;
     T.onChange = () => { dirty = true; };
     dyn = new Dynamics(R, () => { dirty = true; }, toast);
     dyn.onRegion = (r) => { const i = bookmarks.findIndex(b => b.dynamics === r); if (i >= 0) { stopTour(); applyBookmark(i); } else dyn.show(r); };
@@ -208,7 +209,7 @@ function applyBookmark(i: number, animate = true, onDone?: () => void) {
   const st = bookmarkState(b);
   const n1 = norm(b.normal), d1 = dot(n1, b.target);
   const n0 = planeN(), d0 = fs.plane[3], s0 = fs.slab;
-  fs.cutOn = true; ($('cutOn') as HTMLInputElement).checked = true;
+  fs.cutOn = b.cut !== false; ($('cutOn') as HTMLInputElement).checked = fs.cutOn;
   planeFollow = false; $('followView').classList.remove('on');
   if (!animate) { cam.set(st); setPlane(n1, d1); fs.slab = b.slab; syncPlaneUI(); dirty = true; onDone?.(); return; }
   cam.flyTo(st, 2600, () => { setPlane(n1, d1); fs.slab = b.slab; syncPlaneUI(); onDone?.(); }, (e) => {
@@ -586,7 +587,9 @@ const classOf = (id: string): MolClass | undefined => feat.classes.find(c => idM
 function modelBox(): { lo: V3; hi: V3 } { return { lo: [...ev.bbox.lo] as V3, hi: [...ev.bbox.hi] as V3 }; }
 /** range of the plane offset d = n . p over the model box (+ 100 nm) for normal n: the Position slider and the sweep */
 function planeRange(n: V3): [number, number] {
-  const B = modelBox(); let lo = Infinity, hi = -Infinity;
+  const B = modelBox(), X = feat.features?.outside_molecules?.bbox_nm;
+  if (X) for (let a = 0; a < 3; a++) { B.lo[a] = Math.min(B.lo[a], X[0][a]); B.hi[a] = Math.max(B.hi[a], X[1][a]); }   // + molecules outside the cell
+  let lo = Infinity, hi = -Infinity;
   for (let k = 0; k < 8; k++) {
     const p: V3 = [k & 1 ? B.hi[0] : B.lo[0], k & 2 ? B.hi[1] : B.lo[1], k & 4 ? B.hi[2] : B.lo[2]];
     const v = dot(n, p); lo = Math.min(lo, v); hi = Math.max(hi, v);
@@ -629,6 +632,8 @@ function buildUI() {
     ($('modeMem') as HTMLButtonElement).disabled = true; $('modeMem').title = 'This cell has no organelle surfaces';
   }
   if (!hasLipids()) { const d = $('detailOn').parentElement as HTMLElement; d.style.display = 'none'; }
+  // cells without organelles (bacteria): the surfaces view is named by features.json (e.g. "Envelope")
+  if (feat.features?.organelle_view_label) $('modeOrg').textContent = String(feat.features.organelle_view_label);
   // views
   const v = $('views');
   bookmarks.forEach((b, i) => {

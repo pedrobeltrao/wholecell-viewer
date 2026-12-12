@@ -84,6 +84,8 @@ export class TileManager {
   shellRange: Float32Array | null = null;
   deepAt = SHELL_DEPTH; outAt = -MOL_MARGIN;           // exterior view: tiles deeper / further out than this are skipped
   whole = true;                                       // budgeted, centre-first streaming (always, for YCT2 exports)
+  keepOutside = false;                                // exterior view also streams tiles wholly outside the cell (features.json
+                                                      // outside_molecules: E. coli flagella reach microns beyond the surface)
 
   constructor(idx: TileIndex, r: Renderer, lib: Library, ev: GeomEval, nWorkers: number, init: any) {
     this.idx = idx; this.r = r; this.lib = lib; this.ev = ev;
@@ -175,10 +177,14 @@ export class TileManager {
         // samples 100 nm apart: every point of the tile is within 87 nm of one (the depth field is clamped
         // inside the surface, so the tile centre alone cannot tell the shell from the interior; deepAt, outAt)
         const sr = this.tileShellRange();
-        if (sr[5 * i] > this.deepAt || sr[5 * i + 1] < this.outAt) continue;
-        // front side only (the rest is hidden behind the wall): the eye at most 300 nm behind the local tangent plane
-        const toEye = sub(eye, c), o = 5 * i + 2;
-        if (sr[o] * toEye[0] + sr[o + 1] * toEye[1] + sr[o + 2] * toEye[2] < -300) continue;
+        if (sr[5 * i + 1] < this.outAt) {
+          if (!this.keepOutside) continue;                // wholly outside the cell: only molecules placed outside (flagella)
+        } else {
+          if (sr[5 * i] > this.deepAt) continue;
+          // front side only (the rest is hidden behind the wall): the eye at most 300 nm behind the local tangent plane
+          const toEye = sub(eye, c), o = 5 * i + 2;
+          if (sr[o] * toEye[0] + sr[o + 1] * toEye[1] + sr[o + 2] * toEye[2] < -300) continue;
+        }
       }
       // whole cell with a cut: the view centre first (the section around what is looked at), else nearest to the eye
       cand.push({ i, d: this.whole && cutOn ? len(sub(c, cam.target)) + 0.1 * len(rel) : len(rel) });
