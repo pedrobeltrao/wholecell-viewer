@@ -1,0 +1,316 @@
+{
+ "cell_id": "ecoli",
+ "regions": {
+  "cytosol": {
+   "display_as": "cytoplasm (outside the nucleoid)"
+  },
+  "nucleoid": {
+   "display_as": "nucleoid core"
+  },
+  "nucleoid_edge": {
+   "display_as": "nucleoid edge (80 nm shell)"
+  },
+  "periplasm": {
+   "display_as": "periplasm (incl. peptidoglycan layer)"
+  },
+  "OM": {
+   "display_as": "outer membrane"
+  },
+  "IM": {
+   "display_as": "inner membrane"
+  },
+  "sh_IM_cyto": {
+   "display_as": "inner membrane, cytoplasmic face"
+  },
+  "sh_IM_peri": {
+   "display_as": "inner membrane, periplasmic face (lipoproteins)"
+  },
+  "sh_OM_peri": {
+   "display_as": "outer membrane, periplasmic face (lipoproteins, Lpp)"
+  },
+  "extracellular": {
+   "display_as": "extracellular"
+  },
+  "flagella": {
+   "display_as": "flagella (motor, hook, filament)"
+  }
+ },
+ "labels": {
+  "exterior": {
+   "display_name": "exterior",
+   "fill": "#F6F1E7"
+  },
+  "cytosol": {
+   "display_name": "cytoplasm",
+   "fill": "#EEEAE2"
+  },
+  "nucleoid": {
+   "display_name": "nucleoid",
+   "fill": "#DFE0F4"
+  },
+  "nucleoid_edge": {
+   "display_name": "nucleoid edge",
+   "fill": "#E8E8F6"
+  },
+  "periplasm": {
+   "display_name": "periplasm",
+   "fill": "#E3F1E1"
+  },
+  "peptidoglycan": {
+   "display_name": "peptidoglycan layer (4 nm; the mesh itself is not drawn)",
+   "fill": "#BFD9AE"
+  }
+ },
+ "membranes": {
+  "OM": {
+   "display_name": "outer membrane",
+   "colour": "#C9A27E",
+   "colour_membranes_view": "#D8BC9F"
+  },
+  "IM": {
+   "display_name": "inner (cytoplasmic) membrane",
+   "colour": "#E7BA52",
+   "colour_membranes_view": "#EDCB7E"
+  },
+  "CELL_OUTER": {
+   "display_name": "cell surface (outer membrane)",
+   "colour": "#C9A27E",
+   "colour_membranes_view": "#D8BC9F"
+  }
+ },
+ "special_colours": {
+  "cell_surface": "#E2D3C2",
+  "membrane_band": "#F8E3A0",
+  "backdrop": "#F6F1E7",
+  "dna": "#F1E6C8"
+ },
+ "classes": [
+  {
+   "key": "ribosomes",
+   "name": "Ribosomes (70S)",
+   "patterns": [
+    "ribosome_70S"
+   ],
+   "colour": "#EE9BC0",
+   "colour2": "#C9558F",
+   "own_switch": true,
+   "no_motion": false
+  },
+  {
+   "key": "flagella",
+   "name": "Flagella",
+   "patterns": [
+    "flag_*"
+   ],
+   "colour": "#5B8DB8",
+   "colour2": null,
+   "own_switch": true,
+   "no_motion": true
+  }
+ ],
+ "type_colours": [
+  {
+   "pattern": "ribosome_70S",
+   "colour": "#EE9BC0",
+   "colour2": "#C9558F",
+   "cls": "ribosome",
+   "legend": "70S ribosome (protein / rRNA)"
+  },
+  {
+   "pattern": "flag_motor_ec",
+   "colour": "#2F5F8A",
+   "colour2": null,
+   "cls": "flagellum",
+   "legend": "flagellar motor (rotor, rod, rings, export apparatus)"
+  },
+  {
+   "pattern": "flag_stator_ec",
+   "colour": "#D9534F",
+   "colour2": null,
+   "cls": "flagellum",
+   "legend": "stator units (MotA5 MotB2)"
+  },
+  {
+   "pattern": "flag_FlgE*",
+   "colour": "#7FB2D9",
+   "colour2": null,
+   "cls": "flagellum",
+   "legend": "hook (FlgE)"
+  },
+  {
+   "pattern": "flag_FlgK_ec",
+   "colour": "#9C7FC9",
+   "colour2": null,
+   "cls": "flagellum",
+   "legend": "hook-filament junction (FlgK, FlgL)"
+  },
+  {
+   "pattern": "flag_FlgL_ec",
+   "colour": "#9C7FC9",
+   "colour2": null,
+   "cls": "flagellum"
+  },
+  {
+   "pattern": "flag_FliC*",
+   "colour": "#5B8DB8",
+   "colour2": null,
+   "cls": "flagellum",
+   "legend": "filament (FliC)"
+  },
+  {
+   "pattern": "flag_FliD_ec",
+   "colour": "#3E9C9A",
+   "colour2": null,
+   "cls": "flagellum"
+  }
+ ],
+ "type_meta": [
+  {
+   "pattern": "flag_motor_ec",
+   "name": "Flagellar motor: basal body (C ring, MS ring, rod, P and L rings) and export gate; E. coli homology model on Salmonella cryo-EM 8WOE",
+   "gene": "fliF",
+   "genes": "fliF;fliG;fliM;fliN;fliE;flgB;flgC;flgF;flgG;flgH;flgI;fliP;fliQ;fliR;flhA;flhB"
+  },
+  {
+   "pattern": "flag_stator_ec",
+   "name": "Flagellar stator unit MotA5 MotB2; E. coli homology model on Campylobacter 6YKM",
+   "gene": "motA",
+   "genes": "motA;motB"
+  },
+  {
+   "pattern": "flag_FlgE*",
+   "name": "Flagellar hook FlgE (6 subunits, supercoiled hook on 6K9Q)",
+   "gene": "flgE",
+   "genes": "flgE"
+  },
+  {
+   "pattern": "flag_FlgK_ec",
+   "name": "Hook-filament junction protein FlgK",
+   "gene": "flgK",
+   "genes": "flgK"
+  },
+  {
+   "pattern": "flag_FlgL_ec",
+   "name": "Hook-filament junction protein FlgL",
+   "gene": "flgL",
+   "genes": "flgL"
+  },
+  {
+   "pattern": "flag_FliD_ec",
+   "name": "Filament cap protein FliD",
+   "gene": "fliD",
+   "genes": "fliD"
+  },
+  {
+   "pattern": "flag_FliC*",
+   "name": "Flagellin FliC (filament block; 8CXM supercoil)",
+   "gene": "fliC",
+   "genes": "fliC"
+  }
+ ],
+ "lipids": {
+  "OM": {
+   "PE": 75,
+   "other": 25
+  },
+  "IM": {
+   "PE": 75,
+   "other": 25
+  },
+  "default": {
+   "PE": 75,
+   "other": 25
+  },
+  "source": "E. coli phospholipids: PE ~75%, PG ~20%, cardiolipin ~5% (PG and cardiolipin drawn as 'other'). Both OM leaflets are drawn as phospholipid: the LPS outer leaflet of the OM is not modelled."
+ },
+ "geometry": {
+  "subsample": {
+   "cell": 1,
+   "im": 1,
+   "nucleoid": 1,
+   "nucleoid_edge": 1
+  },
+  "reband_nm": null,
+  "cristae_coarsen": 1,
+  "f32_fields": true,
+  "mesh_h_nm": 12,
+  "mesh_skip": [
+   "CELL_OUTER"
+  ],
+  "golgi_mesh_blob": false
+ },
+ "bookmark_grid_nm": 40.0,
+ "bookmarks": [
+  {
+   "kind": "whole_cell",
+   "name": "Whole cell",
+   "slab": 60,
+   "caption": "Section through the E. coli cell model ({instances_m} million macromolecules): outer and inner membranes with the periplasm between them, the nucleoid (lilac; DNA not drawn) and the ribosome-rich cytoplasm around it (70S ribosomes pink). Flagella leave the cell surface; switch off the cut to see them whole."
+  },
+  {
+   "kind": "type",
+   "name": "Flagellar motor",
+   "type": "flag_motor_ec",
+   "membrane": "IM",
+   "offset_nm": 5.0,
+   "width": 160,
+   "slab": 50,
+   "caption": "One of the 6 flagellar motors, cut through its axis: C ring and export apparatus in the cytoplasm, MotA/MotB stators (red) in the inner membrane, rod and P/L rings through the peptidoglycan and outer membrane, then the hook (light blue). E. coli homology models on Salmonella / Campylobacter cryo-EM templates."
+  },
+  {
+   "kind": "label",
+   "name": "Nucleoid boundary",
+   "label": "nucleoid_edge",
+   "near_nm": [
+    1150,
+    0,
+    0
+   ],
+   "width": 450,
+   "slab": 40,
+   "caption": "End of the nucleoid: 70S ribosomes (pink) crowd the cytoplasm at the pole and thin out across the 80 nm nucleoid edge into the nucleoid core, where relative ribosome density is 0.05 (edge 0.5). The chromosomal DNA itself is not drawn."
+  },
+  {
+   "kind": "membrane",
+   "name": "Envelope cross-section",
+   "membrane": "OM",
+   "view": "cross",
+   "width": 110,
+   "slab": 30,
+   "caption": "Gram-negative envelope in cross-section: the outer membrane with its porins and OmpA, Lpp lipoproteins (blue-grey) reaching down from it into the periplasm, periplasmic proteins (green), and the inner membrane 28 nm below the outer one. The 4 nm peptidoglycan layer lies among the periplasmic proteins, about 12 nm below the outer membrane; its glycan mesh is not drawn, nor the lipopolysaccharide of the outer leaflet.",
+   "offset_nm": -14.0
+  },
+  {
+   "kind": "like",
+   "name": "Flagella (outside view)",
+   "of": "Whole cell",
+   "width": 11000,
+   "slab": 60,
+   "cut": false,
+   "caption": "The whole cell from outside, without a cut: 6 flagellar motors with hooks, three of them carrying a 5.3 µm filament (blue; left-handed supercoil of 32,889 flagellin subunits). The filaments reach several micrometres beyond the 2.7 µm cell."
+  }
+ ],
+ "model_doc": "cell_docs/ecoli_MODEL.json",
+ "model_note": "This viewer shows build {build_id} (release tag ecoli-v7, preview).",
+ "attribution": {
+  "title": "Escherichia coli K-12 MG1655 whole-cell structural model",
+  "authors": "P. Beltrao lab (ETH Zurich) and G. Magnusson",
+  "sources": [
+   "Structures: RCSB Protein Data Bank entries (PDB, public domain / CC0) and AlphaFold DB models, monomers and predicted dimers (CC BY 4.0)",
+   "Abundances: Schmidt et al. 2016, Li et al. 2014, Mori et al. 2021 (median); localisation: UniProt (CC BY 4.0), GO, STEPdb, PSORTb",
+   "Protein complexes: Complex Portal (EMBL-EBI), CC BY 4.0; oligomer shares: PROMIS and SEC-seq SEC-MS datasets",
+   "Flagella: E. coli homology models threaded on Salmonella and Campylobacter cryo-EM structures (PDB), supercoil from PDB 8CXM, hook from PDB 6K9Q",
+   "Sequence and protein names: UniProt, CC BY 4.0"
+  ]
+ },
+ "features": {
+  "outside_molecules": {
+   "regions": [
+    "flagella"
+   ],
+   "note": "pre-placed flagella reach up to several um outside the cell"
+  },
+  "organelle_view_label": "Envelope"
+ },
+ "uniprot_names": "{data_root}/data/inputs_cache/ecoli_2026-12-11/proteome/uniprot_UP000000625.tsv.gz"
+}
