@@ -29,7 +29,9 @@ struct U {
   lod: vec4f,             // x L0 bead px, y L1 instance px, z min px for free spheres/lipids, w protein bead radius
   vp: vec4f,              // width, height, 1/w, 1/h
   frustum: array<vec4f, 6>,  // camera-relative planes, inside: dot(n,p)+w >= 0
-  modes: vec4u,           // x colorMode, y unused (region visibility: palette w), z hidden free-sphere kinds, w highlight (0 off, 1 module, 2 one type)
+  modes: vec4u,           // x colorMode, y exterior cull (skip instances with flag bit 5, or 4 while motion is on; tiles.ts markHidden),
+                          // z hidden free-sphere kinds,
+                          // w highlight (0 off, 1 module, 2 one type)
   sel: vec4u,             // x selected id, y selected type+1, z shaded(1), w organelle mode
   misc: vec4f,            // x QSTEP, y nucleic bead radius, z outline strength, w dpr
   cell: vec4f,            // x unused, y outer membrane code (membranes view), z unused, w near
@@ -166,6 +168,10 @@ fn cullInstances(@builtin(global_invocation_id) gid: vec3u) {
   let I = decodeInst(i);
   let T = types[I.t];
   if (!visibleClass(T, I.region, typeFlags[I.t])) { return; }
+  // exterior view without a cut, eye outside the cell: an instance wholly below the cell surface is hidden by the
+  // surface drawn in fsFill (flag bits set at upload, tiles.ts markHidden; opt-in cells only). With illustrative motion
+  // only those more than 3 nm below it (bit 4), as the motion moves them by up to ~2 nm
+  if (u.modes.y == 1u && (I.flags & select(32u, 16u, u.caps.y > 0u)) != 0u) { return; }
   let br = T.br;
   if (u.cut.x > 0.5) {
     let s = sPlaneW(I.p);

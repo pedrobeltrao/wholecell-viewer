@@ -16,6 +16,7 @@ export interface FrameState {
   l0px: number; l1px: number; minpx: number; outline: number;
   showMeshes: boolean; showLipids: boolean; renderScale: number;
   memColors: boolean;   // only membranes shown: the whole cell's membrane surfaces, coloured by enclosed compartment, no cut
+  extCull?: boolean;    // exterior view (no cut, eye outside the cell): skip instances flagged hidden below the cell surface
 }
 
 export interface MeshDraw { slot: number; vb: GPUBuffer; ib: GPUBuffer; nIdx: number; under: boolean }
@@ -385,7 +386,7 @@ export class Renderer {
     f.set([fs.l0px, fs.l1px, fs.minpx, 0.6], 64);
     f.set([this.width, this.height, 1 / this.width, 1 / this.height], 68);
     f.set(cam.frustum(aspect), 72);
-    u.set([fs.colorMode, 0, fs.freeHide, fs.highlight], 96);
+    u.set([fs.colorMode, fs.extCull ? 1 : 0, fs.freeHide, fs.highlight], 96);
     u.set([fs.selId >>> 0, 0, fs.shaded ? 1 : 0, fs.organelle ? 1 : 0], 100);
     f.set([this.qstep, 0.8, fs.outline, Math.min(window.devicePixelRatio || 1, 2) * fs.renderScale], 104);
     f.set([0, this.outerMem, 0, cam.near()], 108);

@@ -135,6 +135,9 @@ async function boot() {
     const maskRegions = idx.lipidMask ?? regions.filter(r => r.kind === 'membrane').map(r => r.id);
     T = new TileManager(idx, R, lib, ev, nW, { lipids: feat.lipids ?? {}, membranes: geo.membranes, beadQ: 0.005, maskRegions });
     T.keepOutside = !!feat.features?.outside_molecules;
+    // cells with an outside view (outside_molecules) also skip, in that view, what the cell surface hides: the exterior
+    // shell of a thin cell (E. coli, 0.8 um) is most of the cell, so without it every molecule was drawn (LOD0 overflow)
+    T.extCull = T.keepOutside && ev.domainMem >= 0;
     T.onChange = () => { dirty = true; };
     dyn = new Dynamics(R, () => { dirty = true; }, toast);
     dyn.onRegion = (r) => { const i = bookmarks.findIndex(b => b.dynamics === r); if (i >= 0) { stopTour(); applyBookmark(i); } else dyn.show(r); };
@@ -1068,9 +1071,27 @@ function updateHUD() {
 
 // ---------------------------------------------------------------- main loop
 let gpuMs = 0, gpuBusy = false;
+// residue-detail budget for cells with an outside view (T.extCull): that view leaves the cut off, and from inside the cell
+// without a cut every molecule within ~1 um gets residue beads (E. coli: 10 M L0 clusters, 2.5x the list capacity, so the
+// list is truncated at random). The draw counters are read back every 250 ms; while L0 clusters exceed L0_BUDGET the bead
+// threshold is raised (l0Boost x fs.l0px), and relaxed again below 40% of it. Other cells: l0Boost stays 1.
+const L0_BUDGET = 1.5e6;
+let l0Boost = 1, l0Stats: Renderer['stats'] | null = null, l0T = 0;
 function renderNow(force = false) {
   const t0 = performance.now();
-  R.frame(cam, fs, T.meshDraws(), force || t0 - R.lastStatsT > 400);
+  const e = cam.eye;
+  fs.extCull = T.extCull && !fs.cutOn && ev.domainDepth(e[0], e[1], e[2]) <= 0;   // the surface is drawn only from outside
+  let stats = force || t0 - R.lastStatsT > 400, f: FrameState = fs;
+  if (T.extCull) {
+    if (R.stats !== l0Stats) {                       // a new readback
+      l0Stats = R.stats;
+      if (R.stats.l0 > L0_BUDGET) l0Boost = Math.min(10, l0Boost * 1.3);
+      else if (R.stats.l0 < 0.4 * L0_BUDGET) l0Boost = Math.max(1, l0Boost / 1.15);
+    }
+    if (t0 - l0T > 250) { stats = true; l0T = t0; }
+    if (l0Boost > 1) f = { ...fs, l0px: fs.l0px * l0Boost };
+  }
+  R.frame(cam, f, T.meshDraws(), stats);
   R.lastStatsT = performance.now();
   gpuBusy = true;
   R.device.queue.onSubmittedWorkDone().then(() => { gpuMs = performance.now() - t0; gpuBusy = false; });

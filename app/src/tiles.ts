@@ -86,6 +86,8 @@ export class TileManager {
   whole = true;                                       // budgeted, centre-first streaming (always, for YCT2 exports)
   keepOutside = false;                                // exterior view also streams tiles wholly outside the cell (features.json
                                                       // outside_molecules: E. coli flagella reach microns beyond the surface)
+  extCull = false;                                    // flag instances hidden below the cell surface at upload (markHidden), for
+                                                      // the exterior-view cull (renderer FrameState.extCull)
 
   constructor(idx: TileIndex, r: Renderer, lib: Library, ev: GeomEval, nWorkers: number, init: any) {
     this.idx = idx; this.r = r; this.lib = lib; this.ev = ev;
@@ -381,6 +383,7 @@ export class TileManager {
     }
     if (old) this.evict(old);                          // re-clipped upload replaces the old one
     const inst: Uint32Array = m.inst, nInst = inst.length / 4;
+    if (this.extCull) this.markHidden(inst, m.lo);
     const q = this.r.device.queue;
     if (!this.slots.length) this.evictOne(i);
     const pages = this.allocWithEvict(this.instA, Math.ceil(nInst / PAGE), i);
@@ -421,6 +424,20 @@ export class TileManager {
     this.syncHigh();
     for (const f of this.onTileLoaded.slice()) f(t);
     this.onChange();
+  }
+
+  /** instance flag bits 5 and 4 (app word bits 29, 28; the YCT2 flags use bits 0-3): the bounding sphere lies wholly below
+   *  the cell surface (domain depth > bounding radius; bit 4: by more than 3 nm, the reach of the illustrative motion), so
+   *  the instance is hidden behind the surface the exterior view draws (shaders.ts fsFill) and cullInstances skips it
+   *  there. ~0.2 us per instance (domainDepth) */
+  markHidden(inst: Uint32Array, lo: V3) {
+    const QS = this.idx.qRange / 65535, qo = this.idx.qOrg, ty = this.lib.types, ev = this.ev, H = 1 << 29, H3 = 1 << 28;
+    const ox = lo[0] - qo, oy = lo[1] - qo, oz = lo[2] - qo;
+    for (let k = 0; k < inst.length; k += 4) {
+      const w0 = inst[k], w1 = inst[k + 1], w2 = inst[k + 2];
+      const d = ev.domainDepth(ox + (w1 & 0xFFFF) * QS, oy + (w1 >>> 16) * QS, oz + (w2 & 0xFFFF) * QS) - ty[w0 & 0xFFFF].br;
+      inst[k] = ((w0 & ~(H | H3)) | (d > 0 ? H : 0) | (d > 3 ? H3 : 0)) >>> 0;
+    }
   }
 
   writeSpheres(pool: GPUBuffer, pagesBuf: GPUBuffer, pages: number[], data: Float32Array, slot: number) {
